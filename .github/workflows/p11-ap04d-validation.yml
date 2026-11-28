@@ -60,9 +60,47 @@ jobs:
         # The E2E needs PostgreSQL, Auth/API, Storage and Edge Runtime only.
         # Excluding unrelated services reduces memory use, without suppressing
         # health checks for any service in the tested contract path.
-        run: npx --yes supabase@2.121.0 start -x studio,logflare,vector,realtime,imgproxy,mailpit,postgres-meta,supavisor
-      - name: Rebuild local-only database
-        run: npx --yes supabase@2.121.0 db reset --local
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The activation migration requires genuine Storage objects. Replay up to
+          # its predecessor, stage the repository assets, then replay the tail.
+          staged=$(mktemp -d)
+          restore_migrations() {
+            shopt -s nullglob
+            for migration in "$staged"/*.sql; do
+              mv -- "$migration" supabase/migrations/
+            done
+          }
+          trap restore_migrations EXIT
+          for migration in supabase/migrations/*.sql; do
+            name=${migration##*/}
+            if [[ ${name%%_*} -ge 20261128210304 ]]; then
+              mv -- "$migration" "$staged/"
+            fi
+          done
+          test -f "$staged/20261128210304_ap08_verified_contract_templates.sql"
+          npx --yes supabase@2.121.0 start -x studio,logflare,vector,realtime,imgproxy,mailpit,postgres-meta,supavisor
+          status=$(npx --yes supabase@2.121.0 status -o env)
+          eval "$status"
+          [[ "$API_URL" == "http://127.0.0.1:54321" ]]
+          for template in pachtvertrag/v11 wartungsvertrag/v3 wartungsvertrag-verlaengerung/v3; do
+            for file in template.pdf field-spec.json; do
+              asset="KGV.Core/Templates/$template/$file"
+              media=application/json
+              if [[ "$file" == template.pdf ]]; then media=application/pdf; fi
+              prefix="$API_URL/storage/v1/object"
+              object="pdf-templates/templates/$template/$file"
+              curl --fail --silent --show-error --output /dev/null \
+                -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "apikey: $SERVICE_ROLE_KEY" \
+                -H "Content-Type: $media" --data-binary "@$asset" "$prefix/$object"
+              curl --fail --silent --show-error \
+                -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "apikey: $SERVICE_ROLE_KEY" \
+                "$prefix/authenticated/$object" | cmp -- "$asset" -
+            done
+          done
+          restore_migrations
+          npx --yes supabase@2.121.0 migration up --local
       - name: Verify AP-01 local seed catalog
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 <<'SQL'

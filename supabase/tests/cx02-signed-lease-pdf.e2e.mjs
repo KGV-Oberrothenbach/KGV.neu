@@ -105,8 +105,8 @@ commit;`;
 }
 
 const templateStore = {
-  async loadActiveCatalog(templateKey) {
-    const rows = await request(`/rest/v1/pdf_template_catalog?select=*&template_key=eq.${templateKey}&status=eq.published&aktiv=eq.true&order=created_at.desc&limit=1`);
+  async loadPublishedCatalogVersion(templateKey, version) {
+    const rows = await request(`/rest/v1/pdf_template_catalog?select=*&template_key=eq.${templateKey}&version=eq.${version}&status=eq.published`);
     return rows[0] ?? null;
   },
   async download(bucket, path) {
@@ -188,7 +188,7 @@ try {
 
   let loaded;
   await checked("published v9 catalog artifacts load with exact hashes and renderer contract", "positive", async () => {
-    loaded = await loadPublishedPdfTemplate(templateStore, descriptor);
+    loaded = await loadPublishedPdfTemplate(templateStore, descriptor, "v9");
     assert.equal(loaded.fieldSpecVersion, "pachtvertrag-field-spec/v9");
     assert.equal(await sha256Hex(loaded.pdfBytes), loaded.catalog.checksum);
     assert.equal(await sha256Hex(repositoryTemplate), loaded.catalog.checksum);
@@ -295,8 +295,8 @@ try {
     await expectReject(/PDF|header|parse/i, () => drawPdfTemplate({ PDFDocument, PDFName, StandardFonts, rgb }, new Uint8Array([1, 2, 3]), loaded.fields, values, persistent.signatures, "none"));
   });
   await checked("catalog checksum mismatch is rejected", "negative", async () => {
-    const badStore = { ...templateStore, loadActiveCatalog: async (key) => ({ ...(await templateStore.loadActiveCatalog(key)), checksum: "0".repeat(64) }) };
-    await expectReject(/Prüfsumme/, () => loadPublishedPdfTemplate(badStore, descriptor));
+    const badStore = { ...templateStore, loadPublishedCatalogVersion: async (key, version) => ({ ...(await templateStore.loadPublishedCatalogVersion(key, version)), checksum: "0".repeat(64) }) };
+    await expectReject(/Prüfsumme/, () => loadPublishedPdfTemplate(badStore, descriptor, "v9"));
   });
   await checked("incomplete or clipped change text is rejected", "negative", async () => {
     const tinyFields = loaded.fields.map(field => field.name === "weitere_vereinbarungen" ? { ...field, rect: { ...field.rect, h: 5 } } : field);
