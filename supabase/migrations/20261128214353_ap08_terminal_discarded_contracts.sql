@@ -1,3 +1,6 @@
+-- AP08: atomic DDL block for CLI migration execution.
+do $ap08_ddl$
+begin
 -- AP08: discarded signing workflows are terminal, not active.
 -- Preserve history and the uniqueness guarantee for every nonterminal state.
 lock table public.kommunikationsvorgang in share row exclusive mode;
@@ -16,6 +19,7 @@ create unique index ux_kommunikationsvorgang_aktive_ersatzfassung
   on public.kommunikationsvorgang(ersetzt_pachtvertragsfassung_id)
   where ersetzt_pachtvertragsfassung_id is not null
     and status not in ('erledigt','abgebrochen','verworfen');
+execute $ap08_rpc$
 create or replace function public.prepare_pachtvertrag_ersatz(p_vorgaenger_fassung_id bigint,p_assigned_to uuid)
 returns table(kommunikationsvorgang_id bigint)
 language plpgsql security definer set search_path to 'public','pg_temp'
@@ -34,3 +38,6 @@ begin
  return query select * from public.prepare_pachtvertrag_ersatz_vor_phase9(p_vorgaenger_fassung_id,p_assigned_to);
 end;
 $function$;
+$ap08_rpc$;
+end;
+$ap08_ddl$;
