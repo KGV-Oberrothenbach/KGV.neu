@@ -131,3 +131,25 @@ begin
   execute replace(definition,previous,replacement);
 end
 $migration$;
+
+-- Use the existing attachment and audit pipeline for decision letters.
+-- A rejected application must never have an admission subject or message.
+do $migration$
+declare
+  fn constant regprocedure := 'public.prepare_contract_dispatch_vor_phase12(bigint,bigint)'::regprocedure;
+  previous constant text := $anchor$case when v.dokumenttyp='aufnahmebestaetigung' then 'Ihre Aufnahme in den Kleingartenverein' else 'Wichtige Unterlagen zu Ihrer Mitgliedschaft im Kleingartenverein' end,public.vertragsversand_mailtext_snapshot()$anchor$;
+  replacement constant text := $anchor$case
+    when v.dokumenttyp='aufnahmebestaetigung' and v.entwurf_daten->>'entscheidung'='abgelehnt' then 'Entscheidung zu Ihrem Mitgliedsantrag'
+    when v.dokumenttyp='aufnahmebestaetigung' then 'Ihre Aufnahme in den Kleingartenverein'
+    else 'Wichtige Unterlagen zu Ihrer Mitgliedschaft im Kleingartenverein' end,
+    case when v.dokumenttyp='aufnahmebestaetigung' and v.entwurf_daten->>'entscheidung'='abgelehnt'
+      then 'Das Schreiben mit der Entscheidung zu Ihrem Mitgliedsantrag finden Sie im Anhang.'
+      else public.vertragsversand_mailtext_snapshot() end$anchor$;
+  definition text := pg_get_functiondef(fn);
+begin
+  if length(definition)-length(replace(definition,previous,'')) <> length(previous) then
+    raise exception 'Expected one dispatch message in %', fn;
+  end if;
+  execute replace(definition,previous,replacement);
+end
+$migration$;
