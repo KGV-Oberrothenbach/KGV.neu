@@ -114,7 +114,8 @@ export function LeaseContractFlow({ session, memberId, parcelId, startDate, onSa
         let context = resumeContext;
         if (context) context = await savePrepared(snapshot) ?? context;
         else { const parked = await parkPreparedContract(club, session, session.user.id, preparedDraft(snapshot)); context = await loadPreparedContractForEditing(club, session, parked.id, session.user.id, "pachtvertrag"); setResumeContext(context); }
-        const result = await generateContract(club, session, request("preview", snapshot));
+        if (!context || !Number.isSafeInteger(context.id) || context.id <= 0) throw new Error("Der gespeicherte Pachtvertragsvorgang fehlt.");
+        const result = await generateContract(club, session, { ...request("preview", snapshot), kommunikationsvorgang_id: context.id });
         if (!result.previewUrl)
             throw new Error("Die PDF-Vorschau fehlt.");
         setPreviewUrl(result.previewUrl);

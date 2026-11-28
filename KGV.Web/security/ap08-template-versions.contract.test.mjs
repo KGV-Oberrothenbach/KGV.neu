@@ -38,3 +38,31 @@ test('v11 evidence geometry and server-owned source',()=>{
  assert.match(edge,/leaseFrozenEvidence\(auth, sourceKommunikationsvorgangId, memberId, parcelId, persistent\.revision, true\)/);
  assert.match(edge,/loadPublishedPdfTemplate\(auth, maintenanceExtensionTemplate, safe\(draft\.template_version\)\)/);
 });
+
+// Exercise the real preview callback in isolation with mocked repository/Edge calls.
+const previewFlowSource = read('KGV.Web/features/contracts/LeaseContractFlow.tsx');
+const previewStart = previewFlowSource.indexOf('const preview = async () =>');
+const previewEnd = previewFlowSource.indexOf('const discard =', previewStart);
+assert.ok(previewStart >= 0 && previewEnd > previewStart);
+const makePreview = new Function('data','draft','validateLeaseContractDraft','setBusy','setMessage','createCurrentClubDocumentSnapshot','resumeContext','savePrepared','parkPreparedContract','club','session','preparedDraft','loadPreparedContractForEditing','setResumeContext','generateContract','request','setPreviewUrl','setStep', `${previewFlowSource.slice(previewStart,previewEnd)}\nreturn preview;`);
+async function exercisePreview({existing=null,saved=null,loaded=null}) {
+ const calls=[];const messages=[];const steps=[];const snapshots=[];
+ const snapshot=[{dokumenttyp:'kleingartenordnung'}];
+ const preview=makePreview({}, {}, ()=>{},()=>{},value=>messages.push(value),async()=>snapshot,existing,
+  async value=>{snapshots.push(value);return saved;},async()=>({id:57}),{}, {user:{id:'synthetic'}},value=>value,
+  async (...args)=>{assert.equal(args[2],57);return loaded;},()=>{},
+  async (_club,_session,payload)=>{calls.push(payload);return {previewUrl:'blob:synthetic'};},
+  (action,value)=>{assert.equal(value,snapshot);return {action,member_id:17,parcel_id:42};},()=>{},step=>steps.push(step));
+ await preview();return {calls,messages,steps,snapshots};
+}
+test('AP08 first preview binds the freshly persisted workflow, not stale React state',async()=>{
+ const result=await exercisePreview({loaded:{id:57}});
+ assert.deepEqual(result.calls,[{action:'preview',member_id:17,parcel_id:42,kommunikationsvorgang_id:57}]);assert.deepEqual(result.steps,['preview']);
+});
+test('AP08 resumed preview binds the saved workflow returned by the repository',async()=>{
+ const result=await exercisePreview({existing:{id:51},saved:{id:51,revision:4}});
+ assert.equal(result.snapshots.length,1);assert.equal(result.calls.length,1);assert.equal(result.calls[0].kommunikationsvorgang_id,51);assert.deepEqual(result.steps,['preview']);
+});
+test('AP08 missing persisted workflow blocks preview before any Edge call',async()=>{
+ const result=await exercisePreview({loaded:null});assert.equal(result.calls.length,0);assert.equal(result.steps.length,0);assert.match(result.messages.at(-1),/gespeicherte Pachtvertragsvorgang fehlt/);
+});
