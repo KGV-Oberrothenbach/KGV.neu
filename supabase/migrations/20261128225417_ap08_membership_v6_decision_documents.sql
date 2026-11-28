@@ -113,7 +113,7 @@ begin
  if p_ergebnis='annehmen' or v.mitgliedsantrag_vorlage_version='v6' then
    perform public.ensure_aufnahmebestaetigung_dokumentvorgang(b.id);
  end if;
-end; $;
+end; $$;
 
 -- A manually captured representative is part of the frozen signed application.
 -- Only v5 uses the historic auto-creation of a member for that representative.
