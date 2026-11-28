@@ -31,6 +31,8 @@ export function MembershipApplicationFlow({ session, memberId, onSaved, onPrepar
   const [minor, setMinor] = useState(false);
   const [step, setStep] = useState<"edit" | "documents" | "preview" | "signatures" | "review">("edit");
   const [includeSecondaryMember, setIncludeSecondaryMember] = useState(false);
+  const [applicationKind, setApplicationKind] = useState<PreparedMembershipApplicationDraft["applicationKind"]>();
+  const singleApplicant = !preparedContractId || applicationKind !== undefined;
   const [positions, setPositions] = useState<PreparedContractSignature[]>([]);
   const [activePositionKey, setActivePositionKey] = useState<string | null>(null);
   const [signatureDrawing, setSignatureDrawing] = useState("");
@@ -49,9 +51,10 @@ export function MembershipApplicationFlow({ session, memberId, onSaved, onPrepar
     loadMembershipApplicationData(club, session, memberId).then((value) => {
       if (!active) return;
       setData(value); setStartDate(value.startDate); setFee(String(value.annualMemberFee));
+      if (!preparedContractId && value.member.hauptmitglied_id !== null) setApplicationKind("nebenmitglied");
     }).catch((error) => active && setMessage(error instanceof Error ? error.message : "Mitgliedsantrag konnte nicht vorbereitet werden."));
     return () => { active = false; };
-  }, [session, memberId, club]);
+  }, [session, memberId, club, preparedContractId]);
 
   useEffect(() => {
     if (!data || !startDate) return;
@@ -70,6 +73,7 @@ export function MembershipApplicationFlow({ session, memberId, onSaved, onPrepar
     loadPrepared(club, session, preparedContractId, session.user.id, "mitgliedsantrag").then(async (context) => {
       if (!active) return;
       const saved = context.entwurf_daten as PreparedMembershipApplicationDraft;
+      setApplicationKind(saved.applicationKind);
       if (saved.memberId !== memberId) throw new Error("Der gespeicherte Mitgliedsantrag passt nicht zum Mitglied.");
       if (resumeMode === "signatures" && context.status === "zur_signatur") {
         const review = await recoverPreparedContractFinalDocument(club, session, context, session.user.id);
@@ -84,8 +88,11 @@ export function MembershipApplicationFlow({ session, memberId, onSaved, onPrepar
   }, [club, session, preparedContractId, memberId, data, resumeMode]);
 
   const request = (action: "preview" | "finalize", snapshot = clubDocumentSnapshot) => ({ action, type: "mitgliedsantrag" as const, member_id: memberId, start_date: startDate, member_fee: Number(fee.replace(",", ".")), admission_fee: data?.admissionFee, club_documents_snapshot: snapshot ? formatMemberClubDocumentSnapshotForPdf(snapshot, "mitgliedsantrag") : undefined, ...(action === "finalize" && resumeContext ? { kommunikationsvorgang_id: resumeContext.id } : {}), representative: minor ? { mode: draft.mode, member_id: draft.memberId ?? undefined, vorname: draft.vorname, nachname: draft.nachname, adresse_abweichend: draft.adresseAbweichend, adresse: draft.adresse, plz: draft.plz, ort: draft.ort } : undefined, include_secondary_member: !minor && includeSecondaryMember });
-  const validate = () => { if (minor) validateLegalRepresentative(draft); };
-  const preparedDraft = (snapshot = clubDocumentSnapshot): PreparedMembershipApplicationDraft => ({ schema_version: preparedContractSchemaVersion, document_type: "mitgliedsantrag", memberId, startDate, memberFee: Number(fee.replace(",", ".")), representative: minor ? draft : null, includeSecondaryMember: !minor && includeSecondaryMember, vereinsunterlagen_nachweis: snapshot });
+  const validate = () => {
+    if (singleApplicant && !applicationKind) throw new Error("Bitte die beantragte Mitgliedsart auswählen.");
+    if (minor) validateLegalRepresentative(draft);
+  };
+  const preparedDraft = (snapshot = clubDocumentSnapshot): PreparedMembershipApplicationDraft => ({ schema_version: preparedContractSchemaVersion, document_type: "mitgliedsantrag", memberId, startDate, memberFee: Number(fee.replace(",", ".")), representative: minor ? draft : null, applicationKind, includeSecondaryMember: !singleApplicant && !minor && includeSecondaryMember, vereinsunterlagen_nachweis: snapshot });
   const loadCurrentClubDocumentStatus = async () => { const now = new Date(); const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; return getMemberClubDocumentStatus(club, session, memberId, today); };
   const refreshClubDocumentSnapshot = async () => { const snapshot = createMemberClubDocumentSnapshot(await loadCurrentClubDocumentStatus(), "mitgliedsantrag"); setClubDocumentSnapshot(snapshot); return snapshot; };
   const savePrepared = async (snapshot = clubDocumentSnapshot) => {
@@ -150,7 +157,7 @@ export function MembershipApplicationFlow({ session, memberId, onSaved, onPrepar
   const discard = async () => { if (!resumeContext || !window.confirm("Vorgang wirklich verwerfen? Alle bisherigen Eingaben und Unterschriften dieses Vorgangs gehen verloren. Bereits versendete Vereinsunterlagen bleiben erhalten.")) return; try { setBusy(true); await discardPreparedContractWorkflow(club, session, resumeContext); await onSaved(); onCancel?.(); } catch (error) { setMessage(error instanceof Error ? error.message : "Der Vorgang konnte nicht verworfen werden."); } finally { setBusy(false); } };
 
   const preview = async () => {
-    try { validate(); setBusy(true); setMessage(""); const status = await loadCurrentClubDocumentStatus(); let snapshot: MemberClubDocumentSnapshotItem[]; try { snapshot = createMemberClubDocumentSnapshot(status, "mitgliedsantrag"); } catch (error) { setStep("documents"); setMessage(error instanceof Error ? error.message : "Der Satzungsnachweis ist unvollständig."); return; } setClubDocumentSnapshot(snapshot); if (resumeContext) await savePrepared(snapshot); else await parkPreparedContract(club, session, session.user.id, preparedDraft(snapshot)); const result = await generateContract(club, session, request("preview", snapshot)); if (result.previewUrl) window.open(result.previewUrl, "_blank", "noopener,noreferrer"); setStep("preview"); }
+    try { validate(); setBusy(true); setMessage(""); const status = await loadCurrentClubDocumentStatus(); let snapshot: MemberClubDocumentSnapshotItem[]; try { snapshot = createMemberClubDocumentSnapshot(status, "mitgliedsantrag"); } catch (error) { setStep("documents"); setMessage(error instanceof Error ? error.message : "Der Satzungsnachweis ist unvollständig."); return; } setClubDocumentSnapshot(snapshot); const context = resumeContext ? await savePrepared(snapshot) : await parkPreparedContract(club, session, session.user.id, preparedDraft(snapshot)); if (!context) throw new Error("Der Mitgliedsantrag konnte nicht gespeichert werden."); const result = await generateContract(club, session, { ...request("preview", snapshot), kommunikationsvorgang_id: context.id }); if (result.previewUrl) window.open(result.previewUrl, "_blank", "noopener,noreferrer"); setStep("preview"); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Vorschau konnte nicht erstellt werden."); }
     finally { setBusy(false); }
   };
@@ -208,7 +215,8 @@ export function MembershipApplicationFlow({ session, memberId, onSaved, onPrepar
         <label>Mitgliedsbeitrag jährlich<input inputMode="decimal" value={fee} onChange={(event) => setFee(event.target.value)} /></label>
         <p className="detail-hint wide">{contribution ? `Aufnahmejahr: ${contribution.proratedMemberFee.toFixed(2)} € anteiliger Beitrag für ${contribution.contributionMonths} Monate.` : "Bitte einen gültigen Jahresbeitrag eingeben."}</p>
         {minor && <LegalRepresentativeFields draft={draft} options={options} onChange={setDraft} />}
-        {!minor && data.secondaryMember && <label className="wide"><input type="checkbox" checked={includeSecondaryMember} onChange={(event) => setIncludeSecondaryMember(event.target.checked)} /> {`${data.secondaryMember.vorname ?? ""} ${data.secondaryMember.name ?? ""}`.trim() || "Nebenmitglied"} als zweite private Partei mitunterzeichnen lassen</label>}
+        {singleApplicant && (data.member.hauptmitglied_id !== null ? <p className="detail-hint wide">Antrag auf Nebenmitgliedschaft</p> : <label>Beantragte Mitgliedsart<select value={applicationKind ?? ""} onChange={event => setApplicationKind(event.target.value === "aktiv" ? "aktiv" : event.target.value === "passiv" ? "passiv" : undefined)}><option value="">Bitte auswählen</option><option value="aktiv">Aktive Mitgliedschaft</option><option value="passiv">Passive Mitgliedschaft</option></select></label>)}
+        {!singleApplicant && !minor && data.secondaryMember && <label className="wide"><input type="checkbox" checked={includeSecondaryMember} onChange={(event) => setIncludeSecondaryMember(event.target.checked)} /> {`${data.secondaryMember.vorname ?? ""} ${data.secondaryMember.name ?? ""}`.trim() || "Nebenmitglied"} als zweite private Partei mitunterzeichnen lassen</label>}
       </fieldset>
       <div className="editor-actions"><button disabled={busy || !canStartMembershipApplication(data.member.aufnahme_status, data.status) || !contribution} onClick={preview}>Vorschau</button></div>
     </>}

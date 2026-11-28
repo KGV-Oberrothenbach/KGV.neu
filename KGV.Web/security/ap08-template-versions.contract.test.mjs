@@ -26,7 +26,7 @@ test('new maintenance descriptors require every field, including canonical contr
  for(const key of ['wartungsvertrag','wartungsvertrag-verlaengerung']){const match=edge.match(new RegExp(`"${key}-field-spec/v3": (\\[.*?\\]) }`));assert.ok(match);assert.deepEqual(JSON.parse(match[1]),spec(key,'v3').fields.map(f=>f.name));assert.ok(JSON.parse(match[1]).includes('vertragsnummer'));}
 });
 test('old templates remain supported and unintegrated membership v6 cannot accidentally become active',()=>{
- assert.match(edge,/const membershipApplicationTemplate:.*membershipApplicationFieldSpecV5/);assert.doesNotMatch(edge,/mitgliedsantrag-field-spec\/v6/);
+ assert.match(edge,/const membershipApplicationTemplate:.*membershipApplicationFieldSpecV5/);assert.match(edge,/mitgliedsantrag-field-spec\/v6/);
  const core=read('KGV.Core/Utilities/PachtvertragDokumentFactory.cs');assert.match(core,/"pachtvertrag-field-spec\/v9" => FieldSpecs/);assert.match(core,/"pachtvertrag-field-spec\/v10" => FieldSpecsV10/);
  assert.match(read('KGV.Infrastructure/Services/SupabasePdfTemplateProvider.cs'),/request\.SupportsFieldSpecVersion\(record\.FieldSpecVersion\)/);
 });

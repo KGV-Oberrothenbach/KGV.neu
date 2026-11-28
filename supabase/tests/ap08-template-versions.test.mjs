@@ -62,3 +62,37 @@ test('pinned renewal loads only the recorded published version and fails closed'
  const result=await loadPublishedPdfTemplate(store,descriptor,'v1');assert.equal(result.catalog.version,'v1');assert.equal(calls,1);
  for(const row of [null,{...catalog,version:'v3'},{...catalog,status:'draft'},{...catalog,template_key:'pachtvertrag'}])await assert.rejects(loadPublishedPdfTemplate({...store,loadPublishedCatalogVersion:async()=>row},descriptor,'v1'),/catalog-load/);
 });
+
+for (const kind of ["aktiv", "passiv", "nebenmitglied"]) {
+  test(`v6 renders the single applicant form for ${kind}`, async () => {
+    const [source, specBytes] = await files("mitgliedsantrag", "v6");
+    const { fields } = JSON.parse(specBytes);
+    const representative = kind === "nebenmitglied";
+    const initials = representative ? { unterschrift_zweite_partei_antrag: png, unterschrift_zweite_partei_datenschutz: png } : {};
+    const signatureImages = {
+      unterschrift_antragsteller_antrag: png,
+      unterschrift_antragsteller_datenschutz: png,
+      unterschrift_vorstand_1: png,
+      unterschrift_vorstand_2: png,
+      ...initials,
+    };
+    const values = {
+      antragsnummer: "Antrags-Nr. 10001",
+      mitglied_vorname: "Test",
+      mitglied_name: "Antrag",
+      antrag_aktiv: kind === "aktiv" ? "true" : "",
+      antrag_passiv: kind === "passiv" ? "true" : "",
+      antrag_nebenmitglied: kind === "nebenmitglied" ? "true" : "",
+      bezugsmitglied: representative ? "Test Bezug" : "",
+      zweite_partei_name: representative ? "Test Vertretung" : "",
+    };
+    const output = await drawPdfTemplate(pdfLib, source, fields, values, signatureImages, representative ? "representative" : "none");
+    const document = await pdfLib.PDFDocument.load(output);
+    assert.equal(document.getPageCount(), 2);
+    assert.equal(document.catalog.get(pdfLib.PDFName.of("AcroForm")), undefined);
+    assert.equal(Object.entries(values).filter(([key, value]) => key.startsWith("antrag_") && value === "true").length, 1);
+    assert.ok(fields.some(field => field.name === "aufnahme_abgelehnt"));
+    assert.ok(fields.some(field => field.name === "aufnahme_bestaetigt"));
+    assert.ok(Object.keys(values).every(key => !key.startsWith("aufnahme")));
+  });
+}

@@ -65,6 +65,7 @@ public sealed record PreparedMembershipApplicationDraft
     [JsonPropertyName("memberFee")] public decimal MemberFee { get; init; }
     [JsonPropertyName("representative")] public LegalRepresentativeDraft? Representative { get; init; }
     [JsonPropertyName("includeSecondaryMember")] public bool IncludeSecondaryMember { get; init; }
+    [JsonPropertyName("applicationKind"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ApplicationKind { get; init; }
     [JsonPropertyName("vereinsunterlagen_nachweis")] public IReadOnlyList<VereinsunterlagenNachweisSnapshotItem>? VereinsunterlagenNachweis { get; init; }
 }
 

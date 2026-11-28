@@ -108,7 +108,32 @@ internal sealed class MembershipBoardReviewDetailPage : ContentPage
             if (!string.IsNullOrWhiteSpace(vote.NeinBegruendung)) text += $"\nBegründung: {vote.NeinBegruendung}";
             _content.Children.Add(new Border { Stroke = Colors.LightGray, Padding = 10, Content = new Label { Text = text, LineBreakMode = LineBreakMode.WordWrap } });
         }
-        if (review.Entscheidung != "offen") return;
+        if (review.Entscheidung != "offen")
+        {
+            if (review.DecisionDocumentProcessId is long processId)
+            {
+                var action = new Button
+                {
+                    Text = review.DecisionDocumentId is null ? "Entscheidungsdokument erstellen" : "Entscheidungsdokument per E-Mail senden"
+                };
+                action.Clicked += async (_, _) =>
+                {
+                    action.IsEnabled = false;
+                    try
+                    {
+                        if (review.DecisionDocumentId is null)
+                            await _supabase.GenerateMembershipDecisionDocumentAsync(review.MitgliedId, processId);
+                        else if (await DisplayAlertAsync("Entscheidungsdokument", "Jetzt per E-Mail an den Antragsteller senden?", "Senden", "Abbrechen"))
+                            await _supabase.SendMembershipDecisionDocumentAsync(processId);
+                        await RefreshAsync();
+                    }
+                    catch (Exception ex) { await DisplayAlertAsync("Entscheidungsdokument", ex.Message, "OK"); }
+                    finally { action.IsEnabled = true; }
+                };
+                _content.Children.Add(action);
+            }
+            return;
+        }
         var ownVote = _detail.Stimmen.FirstOrDefault(x => x.MitgliedId == _user.CurrentMitgliedId);
         if (ownVote is not null)
         {

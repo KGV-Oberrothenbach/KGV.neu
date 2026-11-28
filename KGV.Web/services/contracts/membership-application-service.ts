@@ -73,7 +73,6 @@ export async function loadMembershipApplicationStatus(club: ClubContext, session
 export async function loadMembershipApplicationData(club: ClubContext, session: BrowserSession, memberId: number, today = new Date()): Promise<MembershipApplicationData> {
   const [member, seasons, documents] = await Promise.all([getMember(club, session, memberId), getSeasons(club, session), listMembershipApplicationDocuments(club, session, memberId)]);
   if (!member) throw new Error("Mitglied konnte nicht geladen werden.");
-  if (member.hauptmitglied_id !== null) throw new Error("Für Nebenmitglieder kann kein eigener Mitgliedsantrag erstellt werden.");
   const secondaryMember = member.hauptmitglied_id === null
     ? await getSecondaryMemberByMainMemberId(club, session, memberId)
     : null;

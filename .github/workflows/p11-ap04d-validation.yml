@@ -84,7 +84,7 @@ jobs:
           status=$(npx --yes supabase@2.121.0 status -o env)
           eval "$status"
           [[ "$API_URL" == "http://127.0.0.1:54321" ]]
-          for template in pachtvertrag/v11 wartungsvertrag/v3 wartungsvertrag-verlaengerung/v3; do
+          for template in pachtvertrag/v11 wartungsvertrag/v3 wartungsvertrag-verlaengerung/v3 mitgliedsantrag/v6; do
             for file in template.pdf field-spec.json; do
               asset="KGV.Core/Templates/$template/$file"
               media=application/json
