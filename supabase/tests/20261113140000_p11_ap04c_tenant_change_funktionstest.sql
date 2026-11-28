@@ -1,5 +1,7 @@
 -- P11 AP-04.3: authenticated tenant change and successor occupancy; synthetic and rollback-only.
 begin;
+-- Match the business date used by the aftercare RPC at midnight in Berlin.
+set local timezone = 'Europe/Berlin';
 create temporary table p11_ap04c_ids(actor uuid, denied uuid, old_lease bigint, aftercare bigint) on commit drop;
 insert into public.mitglied(name,vorname,aktiv,aufnahme_status) values
  ('P11 AP04C Alt','Test',true,'aufgenommen'),('P11 AP04C Neu','Test',true,'aufgenommen'),('P11 AP04C Denied','Test',true,'aufgenommen');
