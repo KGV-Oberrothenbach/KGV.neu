@@ -29,6 +29,8 @@
     <None Include="..\KGV.Core\Templates\pachtvertrag\v9\field-spec.json" Link="Templates\pachtvertrag\v9\field-spec.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\KGV.Core\Templates\pachtvertrag\v10\template.pdf" Link="Templates\pachtvertrag\v10\template.pdf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\KGV.Core\Templates\pachtvertrag\v10\field-spec.json" Link="Templates\pachtvertrag\v10\field-spec.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\KGV.Core\Templates\pachtvertrag\v11\template.pdf" Link="Templates\pachtvertrag\v11\template.pdf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\KGV.Core\Templates\pachtvertrag\v11\field-spec.json" Link="Templates\pachtvertrag\v11\field-spec.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

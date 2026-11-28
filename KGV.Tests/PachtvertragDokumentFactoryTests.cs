@@ -59,11 +59,13 @@ public sealed class PachtvertragDokumentFactoryTests
     }
 
     [Theory]
-    [InlineData("v9")]
-    [InlineData("v10")]
-    public async Task CreateUploadRequest_AssignsPachtvertragToParzelle(string version)
+    [InlineData("v9", FormularDokumentStatus.Signiert, false)]
+    [InlineData("v10", FormularDokumentStatus.Signiert, false)]
+    [InlineData("v11", FormularDokumentStatus.Unsigniert, false)]
+    [InlineData("v11", FormularDokumentStatus.Signiert, true)]
+    public async Task CreateUploadRequest_AssignsPachtvertragToParzelle(string version, string status, bool rejected)
     {
-        var request = await PachtvertragDokumentFactory.CreateUploadRequestAsync(
+        Task<DokumentUploadRequest> CreateRequest() => PachtvertragDokumentFactory.CreateUploadRequestAsync(
             hauptmitglied: new MitgliedRecord
             {
                 Id = 17,
@@ -98,9 +100,16 @@ public sealed class PachtvertragDokumentFactoryTests
                 Iban = "DE00123456780000000000",
                 Bic = "MUSTDEFFXXX"
             },
-            status: FormularDokumentStatus.Signiert,
+            status: status,
             templateProvider: new CanonicalPdfTemplateProvider(version));
 
+        if (rejected)
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(CreateRequest);
+            Assert.Contains("serverseitig finalisiert", error.Message);
+            return;
+        }
+        var request = await CreateRequest();
         Assert.Equal(42, request.ParzelleId);
         Assert.Null(request.MitgliedId);
         Assert.NotEmpty(request.FileContent);

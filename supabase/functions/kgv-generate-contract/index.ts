@@ -3,6 +3,7 @@ import { PDFDocument, PDFName, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 import { usesPersistentMembershipSignatures } from "./membership-application-policy.ts";
 import { isEligibleLeaseTenantRecord } from "./lease-contract-policy.ts";
 import { buildLeaseV10Fields } from "./pachtvertrag-v10-fields.mjs";
+import { buildLeaseEvidenceFields } from "./lease-evidence-fields.mjs";
 import {
   assertLeaseSignaturePartyMatch,
   createSupabaseLeaseSignatureStore,
@@ -43,6 +44,7 @@ const leaseFieldSpecV7 = "pachtvertrag-field-spec/v7";
 const leaseFieldSpecV8 = "pachtvertrag-field-spec/v8";
 const leaseFieldSpecV9 = "pachtvertrag-field-spec/v9";
 const leaseFieldSpecV10 = "pachtvertrag-field-spec/v10";
+const leaseFieldSpecV11 = "pachtvertrag-field-spec/v11";
 const leaseRendererVersion = "top-left/v1";
 const leaseRequiredFields = ["paechter_name", "mitgliedsnummer", "paechter_geburtsdatum", "paechter_anschrift", "paechter_kontakt", "zweite_partei_bezeichnung", "zweite_partei_name", "zweite_partei_mitgliedsnummer", "zweite_partei_geburtsdatum", "zweite_partei_anschrift", "zweite_partei_kontakt", "parzelle_nr", "lage_anlage", "flaeche_qm", "vertragsbeginn", "uebergabe_datum", "probephase_bis", "pachtzins_jahr", "pacht_pro_qm", "faelligkeit", "altvertrag_hinweis", "vereinsunterlagen_nachweis", "weitere_vereinbarungen", "ort_datum", "paechter_druckname", "unterschrift_paechter", "unterschrift_vorstand", "unterschrift_zweite_partei", "vereins_unterzeichner"];
 const leaseRequiredFieldsV4 = ["unterschrift_paechter_1", "unterschrift_paechter_2", "unterschrift_vorstand_1", "unterschrift_vorstand_2", "vereinsunterzeichner_1", "vereinsunterzeichner_2"];
@@ -53,7 +55,8 @@ const leaseRequiredFieldsV8 = ["verein_name", "vereinsregister", "paechter_name"
 const leaseRequiredFieldsV9 = [...leaseRequiredFieldsV8, "vertragsnummer"];
 const leaseRequiredFieldsV10 = ["vertragsnummer","verein_name","vereinsregister","paechter_name","mitgliedsnummer","paechter_geburtsdatum","paechter_anschrift","zweite_partei_name","zweite_partei_mitgliedsnummer","zweite_partei_geburtsdatum","zweite_partei_anschrift","altvertrag_hinweis","lage_anlage","parzelle_nr","lage_beschreibung","flaeche_qm","flaechenbasis_nachweis","vertragsbeginn","uebergabe_datum","pacht_pro_qm_zahl","flaeche_qm_wiederholung","pachtzins_jahr_zahl","faelligkeit","vereinsangaben_fusszeile","vorstand_fusszeile","weitere_vereinbarungen","ort_datum","unterschrift_paechter_1","unterschrift_paechter_2","vereinsunterzeichner_1","unterschrift_vorstand_1","vereinsunterzeichner_2","unterschrift_vorstand_2","zweite_partei_rolle","zweite_partei_signatur_rolle"];
 const membershipApplicationTemplate: PdfTemplateDescriptor = { templateKey: membershipApplicationTemplateKey, expectedFieldSpecVersions: [membershipApplicationFieldSpecV2, membershipApplicationFieldSpecV4, membershipApplicationFieldSpecV5], expectedRendererVersion: membershipApplicationRendererVersion, requiredFieldsByVersion: { [membershipApplicationFieldSpecV2]: membershipApplicationRequiredFieldsV2, [membershipApplicationFieldSpecV4]: membershipApplicationRequiredFieldsV4, [membershipApplicationFieldSpecV5]: membershipApplicationRequiredFieldsV5 }, displayName: "Mitgliedsantrag" };
-const leaseTemplate: PdfTemplateDescriptor = { templateKey: leaseTemplateKey, expectedFieldSpecVersions: [leaseFieldSpecV3, leaseFieldSpecV4, leaseFieldSpecV5, leaseFieldSpecV6, leaseFieldSpecV7, leaseFieldSpecV8, leaseFieldSpecV9, leaseFieldSpecV10], expectedRendererVersion: leaseRendererVersion, requiredFieldsByVersion: { [leaseFieldSpecV3]: leaseRequiredFields, [leaseFieldSpecV4]: leaseRequiredFieldsV4, [leaseFieldSpecV5]: leaseRequiredFieldsV5, [leaseFieldSpecV6]: leaseRequiredFieldsV6, [leaseFieldSpecV7]: leaseRequiredFieldsV7, [leaseFieldSpecV8]: leaseRequiredFieldsV8, [leaseFieldSpecV9]: leaseRequiredFieldsV9, [leaseFieldSpecV10]: leaseRequiredFieldsV10 }, displayName: "Pachtvertrag" };
+const leaseRequiredFieldsV11 = ["vertragsnummer","verein_name","vereinsregister","paechter_name","mitgliedsnummer","paechter_geburtsdatum","paechter_anschrift","zweite_partei_name","zweite_partei_mitgliedsnummer","zweite_partei_geburtsdatum","zweite_partei_anschrift","altvertrag_hinweis","lage_anlage","parzelle_nr","lage_beschreibung","flaeche_qm","flaechenbasis_nachweis","vertragsbeginn","uebergabe_datum","pacht_pro_qm_zahl","flaeche_qm_wiederholung","pachtzins_jahr_zahl","faelligkeit","vereinsangaben_fusszeile","vorstand_fusszeile","weitere_vereinbarungen","ort_datum","unterschrift_paechter_1","unterschrift_paechter_2","vereinsunterzeichner_1","unterschrift_vorstand_1","vereinsunterzeichner_2","unterschrift_vorstand_2","zweite_partei_rolle","zweite_partei_signatur_rolle","kgo_fassung","anlage_kleingartenordnung","nachweis_kleingartenordnung","anlage_beitragsordnung","nachweis_beitragsordnung","anlage_arbeitsordnung","nachweis_arbeitsordnung"];
+const leaseTemplate: PdfTemplateDescriptor = { templateKey: leaseTemplateKey, expectedFieldSpecVersions: [leaseFieldSpecV3, leaseFieldSpecV4, leaseFieldSpecV5, leaseFieldSpecV6, leaseFieldSpecV7, leaseFieldSpecV8, leaseFieldSpecV9, leaseFieldSpecV10, leaseFieldSpecV11], expectedRendererVersion: leaseRendererVersion, requiredFieldsByVersion: { [leaseFieldSpecV3]: leaseRequiredFields, [leaseFieldSpecV4]: leaseRequiredFieldsV4, [leaseFieldSpecV5]: leaseRequiredFieldsV5, [leaseFieldSpecV6]: leaseRequiredFieldsV6, [leaseFieldSpecV7]: leaseRequiredFieldsV7, [leaseFieldSpecV8]: leaseRequiredFieldsV8, [leaseFieldSpecV9]: leaseRequiredFieldsV9, [leaseFieldSpecV10]: leaseRequiredFieldsV10, [leaseFieldSpecV11]: leaseRequiredFieldsV11 }, displayName: "Pachtvertrag" };
 const maintenanceRequiredFields = ["unterschrift_mitglied", "unterschrift_vorstand_1", "unterschrift_vorstand_2", "vereinsunterzeichner_1", "vereinsunterzeichner_2"];
 const maintenanceTemplate: PdfTemplateDescriptor = { templateKey: "wartungsvertrag", expectedFieldSpecVersions: ["wartungsvertrag-field-spec/v1", "wartungsvertrag-field-spec/v2", "wartungsvertrag-field-spec/v3"], expectedRendererVersion: "top-left/v1", requiredFieldsByVersion: { "wartungsvertrag-field-spec/v1": maintenanceRequiredFields, "wartungsvertrag-field-spec/v2": [...maintenanceRequiredFields, "vertragsnummer"], "wartungsvertrag-field-spec/v3": ["vertragsnummer","mitglied_name","mitgliedsnummer","parzelle_nummer","wartungsvertrag_titel","wartungsvertrag_bereich","saisonjahr","wartungsvertrag_beschreibung","arbeitsstundenwirkung","wartungsvertrag_bemerkung","ort_datum","unterschrift_mitglied","vereinsunterzeichner_1","unterschrift_vorstand_1","vereinsunterzeichner_2","unterschrift_vorstand_2"] }, displayName: "Wartungsvertrag" };
 const maintenanceExtensionRequiredFields = ["saisonjahr", "mitglied_name", "mitgliedsnummer", "parzelle_nummer", "wartungsvertrag_titel", "wartungsvertrag_beschreibung", "arbeitsstundenwirkung", "wartungsvertrag_bemerkung", "verlaengerungsentscheidung_datum", "verlaengerungsmitteilung_erstellt_am"];
@@ -160,8 +163,27 @@ async function requireFachrecht(auth: Awaited<ReturnType<typeof authenticate>>, 
 }
 
 async function sha256(bytes: Uint8Array) { const digest = await crypto.subtle.digest("SHA-256", bytes); return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join(""); }
-async function loadPublishedPdfTemplate(auth: Awaited<ReturnType<typeof authenticate>>, descriptor: PdfTemplateDescriptor) {
-  return loadSharedPublishedPdfTemplate(createSupabaseTemplateStore(auth.admin), descriptor);
+async function loadPublishedPdfTemplate(auth: Awaited<ReturnType<typeof authenticate>>, descriptor: PdfTemplateDescriptor, version: string | null = null) {
+  return loadSharedPublishedPdfTemplate(createSupabaseTemplateStore(auth.admin), descriptor, version);
+}
+
+async function leaseFrozenEvidence(auth: Awaited<ReturnType<typeof authenticate>>, id: number, memberId: number, parcelId: number, revision: number | null, required: boolean) {
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    if (required) throw new Error("Der Pachtvertrags-Unterlagennachweis benötigt einen gespeicherten Vorgang.");
+    return buildLeaseEvidenceFields(null);
+  }
+  const { data: process, error } = await auth.admin.from("kommunikationsvorgang")
+    .select("id,vorgangstyp,dokumenttyp,mitglied_id,parzelle_id,revision,signatur_revision,status,zugewiesen_an,entwurf_daten")
+    .eq("id", id).maybeSingle();
+  if (error || !process || process.vorgangstyp !== "vertrag_signatur" || process.dokumenttyp !== "pachtvertrag"
+    || Number(process.mitglied_id) !== memberId || Number(process.parzelle_id) !== parcelId || process.zugewiesen_an !== auth.userId)
+    throw new Error("AUTH:Kein Zugriff auf den Pachtvertrags-Unterlagennachweis.");
+  if (required && (process.status !== "zur_signatur" || Number(process.revision) !== revision || Number(process.signatur_revision) !== revision))
+    throw new Error("Der Unterlagennachweis gehört nicht zur eingefrorenen Signaturrevision.");
+  if (!required && !["vorbereitet", "zur_signatur"].includes(process.status))
+    throw new Error("Der Pachtvertrag befindet sich nicht im Vorschauzustand.");
+  const draft = process.entwurf_daten as Record<string, unknown> | null;
+  return buildLeaseEvidenceFields(draft?.vereinsunterlagen_nachweis, { required });
 }
 
 const membershipV4SignatureFields: Record<string, string> = {
@@ -496,13 +518,15 @@ Deno.serve(async (req) => {
       const values: Record<string, string> = { verein_name: safe(configurationSnapshot!.vereinName), vereinsregister: registerNumber(configurationSnapshot!.registerangabe), vereinsangaben_fusszeile: clubFooter, vorstand_fusszeile: "", paechter_name: fullName(member), mitgliedsnummer: primaryMembershipNumber, paechter_geburtsdatum: formatDate(member.geburtsdatum), paechter_anschrift: address(member), paechter_kontakt: contact(member), zweite_partei_bezeichnung: party2 ? (representative ? "Gesetzliche/r Vertreter/in" : "Mitpächter/in") : "", zweite_partei_name: fullName(party2), zweite_partei_mitgliedsnummer: secondPartyMembershipNumber, zweite_partei_geburtsdatum: formatDate(party2?.geburtsdatum), zweite_partei_anschrift: address(party2), zweite_partei_kontakt: contact(party2), parzelle_nr: safe(parcel.garten_nr) || "nicht verfügbar", lage_anlage: safe(parcel.Anlage), flaeche_qm: String(area).replace(".", ","), vertragsbeginn: formatDate(startDate), uebergabe_datum: isLocalIsoDate(body.handover_date) ? formatDate(body.handover_date) : formatDate(startDate), probephase_bis: formatDate(probephaseBis), pachtzins_jahr: money(annual), pacht_pro_qm: `${new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate)} €/m²`, faelligkeit: formatDate(season.pacht_faellig_am), altvertrag_hinweis: previousNotice, vereinsunterlagen_nachweis: safe(body.club_documents_snapshot), weitere_vereinbarungen: safe(body.additional_agreements), ort_datum: [configurationSnapshot!.dokumentOrt, formatDate(new Date().toISOString())].filter(Boolean).join(", "), paechter_druckname: fullName(member), vereins_unterzeichner: safe(body.club_signatory) };
       values.vertragsnummer = fachnummer ? `Vertrags-Nr. ${fachnummer}` : "";
       const template = await loadPublishedPdfTemplate(auth, leaseTemplate);
-      if (template.fieldSpecVersion === leaseFieldSpecV10) Object.assign(values, buildLeaseV10Fields({ area, rate, annual, hasSecondParty: Boolean(party2), isRepresentative: Boolean(representative), primaryAddress: address(member), secondaryAddress: address(party2) }));
-      if (action === "finalize" && [leaseFieldSpecV4, leaseFieldSpecV5, leaseFieldSpecV6, leaseFieldSpecV7, leaseFieldSpecV8, leaseFieldSpecV9, leaseFieldSpecV10].includes(template.fieldSpecVersion)) {
+      if ([leaseFieldSpecV10, leaseFieldSpecV11].includes(template.fieldSpecVersion)) Object.assign(values, buildLeaseV10Fields({ area, rate, annual, hasSecondParty: Boolean(party2), isRepresentative: Boolean(representative), primaryAddress: address(member), secondaryAddress: address(party2) }));
+      if (action === "preview" && template.fieldSpecVersion === leaseFieldSpecV11) Object.assign(values, await leaseFrozenEvidence(auth, sourceKommunikationsvorgangId, memberId, parcelId, null, false));
+      if (action === "finalize" && [leaseFieldSpecV4, leaseFieldSpecV5, leaseFieldSpecV6, leaseFieldSpecV7, leaseFieldSpecV8, leaseFieldSpecV9, leaseFieldSpecV10, leaseFieldSpecV11].includes(template.fieldSpecVersion)) {
         if (!Number.isSafeInteger(sourceKommunikationsvorgangId) || sourceKommunikationsvorgangId <= 0) return errorResponse(400, "BAD_REQUEST", "Kommunikationsvorgang ist für die Pachtvertrag-Finalisierung erforderlich.", requestId);
         const persistent = await loadPersistentLeaseV4Signatures(auth, sourceKommunikationsvorgangId, memberId, parcelId); sourceRevision = persistent.revision;
         const { data: existing, error: existingError } = await auth.admin.from("dokument").select("id").eq("source_kommunikationsvorgang_id", sourceKommunikationsvorgangId).eq("source_revision", sourceRevision).is("archiviert_at", null).maybeSingle();
         if (existingError) throw existingError; if (existing) return json(200, { success: true, document_id: existing.id, message: "Vorhandenes finales Dokument wurde wiederverwendet." });
         assertLeaseSignaturePartyMatch(persistent.hasSecondParty, Boolean(party2));
+        if (template.fieldSpecVersion === leaseFieldSpecV11) Object.assign(values, await leaseFrozenEvidence(auth, sourceKommunikationsvorgangId, memberId, parcelId, persistent.revision, true));
         values.vereinsunterzeichner_1 = persistent.board1Snapshot; values.vereinsunterzeichner_2 = persistent.board2Snapshot;
         values.vorstand_fusszeile = [persistent.board1Snapshot, persistent.board2Snapshot].filter(Boolean).join("\n");
         pdf = await drawPdfTemplate(template.pdfBytes, template.fields, values, persistent.signatures, party2 ? (representative ? "representative" : "secondary") : "none");
@@ -522,7 +546,7 @@ Deno.serve(async (req) => {
       if (existing) { const { error: completeError } = await auth.admin.rpc("complete_wartungsvertrag_verlaengerungsmitteilung", { p_kommunikationsvorgang_id: sourceKommunikationsvorgangId, p_dokument_id: existing.id }); if (completeError) throw completeError; return json(200, { success: true, document_id: existing.id, message: "Vorhandene Verlängerungsmitteilung wurde wiederverwendet." }); }
       if (process.status === "erledigt") throw new Error("Der abgeschlossenen Verlängerungsmitteilung fehlt ihr Finaldokument.");
       const draft = process.entwurf_daten as Record<string, unknown>;
-      if (Number(draft.mitglied_id) !== memberId || !safe(draft.template_key) || !safe(draft.template_version)) throw new Error("Der unveränderliche Verlängerungssnapshot ist unvollständig.");
+      if (Number(draft.mitglied_id) !== memberId || safe(draft.template_key) !== maintenanceExtensionTemplate.templateKey || !["v1", "v3"].includes(safe(draft.template_version))) throw new Error("Der unveränderliche Verlängerungssnapshot ist unvollständig.");
       const membershipNumber = Number(member.mitgliedsnummer);
       if (!Number.isSafeInteger(membershipNumber) || membershipNumber <= 0) throw new Error("Für die Wartungsvertragsverlängerung fehlt eine gültige Mitgliedsnummer.");
       fachnummer = await loadMaintenanceContractNumber(auth, Number(process.wartungsvertrag_id));
@@ -530,7 +554,7 @@ Deno.serve(async (req) => {
       const { data: occupation } = await auth.admin.from("parzellen_belegung").select("parzelle_id").eq("mitglied_id", memberId).lte("von_datum", safe(draft.gueltig_ab)).or(`bis_datum.is.null,bis_datum.gte.${safe(draft.gueltig_ab)}`).order("von_datum", { ascending: false }).limit(1).maybeSingle();
       const { data: parcel } = occupation?.parzelle_id ? await auth.admin.from("parzelle").select("garten_nr").eq("id", occupation.parzelle_id).maybeSingle() : { data: null };
       const values: Record<string, string> = { vertragsnummer: `Wartungsvertrag Nr. ${fachnummer}`, saisonjahr: safe(draft.gueltig_ab).slice(0, 4), mitglied_name: safe(draft.mitglied_name), mitgliedsnummer: String(membershipNumber), parzelle_nummer: safe(parcel?.garten_nr) || "-", wartungsvertrag_titel: safe(draft.wartungsvertrag_titel), wartungsvertrag_beschreibung: safe(draft.wartungsvertrag_beschreibung), arbeitsstundenwirkung: safe(draft.arbeitsstundenwirkung), wartungsvertrag_bemerkung: safe(draft.bemerkung), verlaengerungsentscheidung_datum: formatDate(safe(draft.vorstandsbeschlussdatum)), verlaengerungsmitteilung_erstellt_am: formatDate(new Date().toISOString()) };
-      const template = await loadPublishedPdfTemplate(auth, maintenanceExtensionTemplate);
+      const template = await loadPublishedPdfTemplate(auth, maintenanceExtensionTemplate, safe(draft.template_version));
       pdf = await drawPdfTemplate(template.pdfBytes, template.fields, values, {}, "none"); title = `Wartungsvertragsverlängerung · Wartungsvertrag Nr. ${fachnummer}`; owner = { kind: "mitglied", id: memberId };
     } else if (type === "wartungsvertrag") {
       const draft = maintenancePersistent?.draft ?? maintenancePreview?.draft;

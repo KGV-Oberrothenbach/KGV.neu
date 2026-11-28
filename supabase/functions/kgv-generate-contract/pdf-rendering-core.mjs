@@ -37,6 +37,13 @@ export function createSupabaseTemplateStore(admin) {
       if (error) throw new Error(`Der PDF-Template-Katalog konnte nicht geladen werden: ${error.message}`);
       return data;
     },
+    async loadPublishedCatalogVersion(templateKey, version) {
+      const { data, error } = await admin.from("pdf_template_catalog")
+        .select("template_key,version,storage_bucket,storage_path,content_type,checksum,field_spec_path,field_spec_checksum,field_spec_version,renderer_version,status,aktiv,created_at")
+        .eq("template_key", templateKey).eq("status", "published").eq("version", version).maybeSingle();
+      if (error) throw new Error(`Der PDF-Template-Katalog konnte nicht geladen werden: ${error.message}`);
+      return data;
+    },
     async download(bucket, path) {
       const { data, error } = await admin.storage.from(bucket).download(path);
       if (error || !data) throw new Error(error?.message ?? "keine Daten");
@@ -45,11 +52,13 @@ export function createSupabaseTemplateStore(admin) {
   };
 }
 
-export async function loadPublishedPdfTemplate(store, descriptor) {
+export async function loadPublishedPdfTemplate(store, descriptor, version = null) {
+  if (version !== null && (typeof version !== "string" || !/^v[1-9]\d*$/.test(version))) throw templateFailure(descriptor, "catalog-load", "Ungültige gebundene Vorlagenversion.");
   let catalog;
-  try { catalog = await store.loadActiveCatalog(descriptor.templateKey); }
+  try { catalog = version === null ? await store.loadActiveCatalog(descriptor.templateKey) : await store.loadPublishedCatalogVersion(descriptor.templateKey, version); }
   catch (error) { throw templateFailure(descriptor, "catalog-load", error.message); }
-  if (!catalog) throw templateFailure(descriptor, "catalog-load", "Keine aktive veröffentlichte Version ist hinterlegt.");
+  if (!catalog) throw templateFailure(descriptor, "catalog-load", "Keine passende veröffentlichte Version ist hinterlegt.");
+  if (version !== null && (catalog.template_key !== descriptor.templateKey || catalog.version !== version || catalog.status !== "published")) throw templateFailure(descriptor, "catalog-load", "Gebundene Vorlagenversion stimmt nicht überein.");
   if (catalog.content_type !== "application/pdf"
     || !descriptor.expectedFieldSpecVersions.includes(catalog.field_spec_version)
     || catalog.renderer_version !== descriptor.expectedRendererVersion) {

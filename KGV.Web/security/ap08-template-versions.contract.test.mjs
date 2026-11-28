@@ -16,7 +16,7 @@ test('guardian, second tenant and sole tenant are distinct',()=>{
  assert.equal(a.zweite_partei_rolle,'Keine zweite Partei');assert.equal(a.zweite_partei_signatur_rolle,'');assert.equal(b.zweite_partei_rolle,'Mitpächter/in 2');assert.equal(c.zweite_partei_rolle,'Gesetzl. Vertretung');assert.equal(c.zweite_partei_anschrift,'Musterweg 2\n08000 Musterstadt');assert.throws(()=>buildLeaseV10Fields({...base,isRepresentative:true}));
 });
 test('all new lease fields are required by the Edge descriptor, v10 uses persistent signatures',()=>{
- const line=edge.match(/const leaseRequiredFieldsV10 = (\[.*\]);/)[1];assert.deepEqual(JSON.parse(line),spec('pachtvertrag','v10').fields.map(f=>f.name));assert.match(edge,/leaseFieldSpecV9, leaseFieldSpecV10\]\.includes\(template\.fieldSpecVersion\)/);assert.match(edge,/loadPersistentLeaseV4Signatures\(auth, sourceKommunikationsvorgangId, memberId, parcelId\)/);
+ const line=edge.match(/const leaseRequiredFieldsV10 = (\[.*\]);/)[1];assert.deepEqual(JSON.parse(line),spec('pachtvertrag','v10').fields.map(f=>f.name));assert.match(edge,/leaseFieldSpecV9, leaseFieldSpecV10, leaseFieldSpecV11\]\.includes\(template\.fieldSpecVersion\)/);assert.match(edge,/loadPersistentLeaseV4Signatures\(auth, sourceKommunikationsvorgangId, memberId, parcelId\)/);
 });
 test('new template versions do not receive legacy geometry overlays',()=>{
  assert.match(renderer,/field\.name === "arbeitsstundenwirkung" && field\.page === 1 && field\.rect\.y === 615/);assert.match(renderer,/if \(!specs\.some\(\(field\) => field\.name === "zweite_partei_rolle"\)\) drawSecondPrivatePartyLabels/);
@@ -29,4 +29,12 @@ test('old templates remain supported and unintegrated membership v6 cannot accid
  assert.match(edge,/const membershipApplicationTemplate:.*membershipApplicationFieldSpecV5/);assert.doesNotMatch(edge,/mitgliedsantrag-field-spec\/v6/);
  const core=read('KGV.Core/Utilities/PachtvertragDokumentFactory.cs');assert.match(core,/"pachtvertrag-field-spec\/v9" => FieldSpecs/);assert.match(core,/"pachtvertrag-field-spec\/v10" => FieldSpecsV10/);
  assert.match(read('KGV.Infrastructure/Services/SupabasePdfTemplateProvider.cs'),/request\.SupportsFieldSpecVersion\(record\.FieldSpecVersion\)/);
+});
+
+test('v11 evidence geometry and server-owned source',()=>{
+ const line=edge.match(/const leaseRequiredFieldsV11 = (\[.*\]);/)[1];assert.deepEqual(JSON.parse(line),spec('pachtvertrag','v11').fields.map(f=>f.name));
+ assert.match(edge,/draft\?\.vereinsunterlagen_nachweis, \{ required \}/);
+ assert.match(edge,/process\.zugewiesen_an !== auth\.userId/);
+ assert.match(edge,/leaseFrozenEvidence\(auth, sourceKommunikationsvorgangId, memberId, parcelId, persistent\.revision, true\)/);
+ assert.match(edge,/loadPublishedPdfTemplate\(auth, maintenanceExtensionTemplate, safe\(draft\.template_version\)\)/);
 });

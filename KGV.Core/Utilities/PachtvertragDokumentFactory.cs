@@ -75,6 +75,17 @@ namespace KGV.Core.Utilities
             new PdfFormFieldSpec("zweite_partei_signatur_rolle", PdfFormFieldKind.Text, 3, 284, 650, 72, 12)
         };
 
+        private static readonly IReadOnlyList<PdfFormFieldSpec> FieldSpecsV11 = FieldSpecsV10.Concat(new[]
+        {
+            new PdfFormFieldSpec("kgo_fassung", PdfFormFieldKind.Text, 2, 314.9, 258, 55, 9),
+            new PdfFormFieldSpec("anlage_kleingartenordnung", PdfFormFieldKind.Checkbox, 3, 39.685, 434.31, 6, 6),
+            new PdfFormFieldSpec("nachweis_kleingartenordnung", PdfFormFieldKind.MultilineText, 3, 49.685, 442, 135, 16),
+            new PdfFormFieldSpec("anlage_beitragsordnung", PdfFormFieldKind.Checkbox, 3, 187.087, 434.31, 6, 6),
+            new PdfFormFieldSpec("nachweis_beitragsordnung", PdfFormFieldKind.MultilineText, 3, 197.087, 442, 190, 16),
+            new PdfFormFieldSpec("anlage_arbeitsordnung", PdfFormFieldKind.Checkbox, 3, 391.181, 434.31, 6, 6),
+            new PdfFormFieldSpec("nachweis_arbeitsordnung", PdfFormFieldKind.MultilineText, 3, 401.181, 442, 154, 16)
+        }).ToArray();
+
         public static async Task<DokumentUploadRequest> CreateUploadRequestAsync(
             MitgliedRecord hauptmitglied,
             MitgliedRecord? nebenmitglied,
@@ -98,7 +109,7 @@ namespace KGV.Core.Utilities
             PdfTemplateAsset template;
             try
             {
-                template = await templateProvider.GetActiveAsync(new PdfTemplateRequest(documentType, fieldSpecVersion, rendererVersion) { AdditionalFieldSpecVersions = new[] { "pachtvertrag-field-spec/v10" } }, cancellationToken);
+                template = await templateProvider.GetActiveAsync(new PdfTemplateRequest(documentType, fieldSpecVersion, rendererVersion) { AdditionalFieldSpecVersions = new[] { "pachtvertrag-field-spec/v10", "pachtvertrag-field-spec/v11" } }, cancellationToken);
             }
             catch (Exception ex)
             {
@@ -173,6 +184,8 @@ namespace KGV.Core.Utilities
                 throw new InvalidOperationException("Es ist keine aktive Vereinskonfiguration mit vollständigen Bankdaten hinterlegt.");
 
             var normalizedStatus = FormularDokumentStatus.Normalize(status);
+            if (template.FieldSpecVersion == "pachtvertrag-field-spec/v11" && !string.Equals(normalizedStatus, "unsigniert", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Pachtvertrag v11 mit Unterlagennachweis wird ausschließlich serverseitig finalisiert.");
             var dokumenttyp = FormularDokumentTyp.Pachtvertrag;
             var fileName = FormularDokumentDateiname.BuildMitgliedDateiname(hauptmitglied, dokumenttyp, normalizedStatus, vertragsbeginn.Date);
             var title = FormularDokumentDateiname.BuildTitel(dokumenttyp, normalizedStatus);
@@ -326,6 +339,7 @@ namespace KGV.Core.Utilities
             {
                 "pachtvertrag-field-spec/v9" => FieldSpecs,
                 "pachtvertrag-field-spec/v10" => FieldSpecsV10,
+                "pachtvertrag-field-spec/v11" => FieldSpecsV11,
                 _ => throw new InvalidOperationException("Nicht unterstützte Pachtvertrag-Feldspezifikation.")
             };
             var expected = fieldSpecs.OrderBy(x => x.Name, StringComparer.Ordinal).ToArray();

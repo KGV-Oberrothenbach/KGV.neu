@@ -99,10 +99,11 @@ public sealed class DocumentGenerationPipelineTests
         Assert.Equal("pachtvertrag", leaseRequest.TemplateKey);
         Assert.Equal("pachtvertrag-field-spec/v9", leaseRequest.ExpectedFieldSpecVersion);
         Assert.Equal("top-left/v1", leaseRequest.ExpectedRendererVersion);
-        Assert.Equal("pachtvertrag-field-spec/v10", Assert.Single(leaseRequest.AdditionalFieldSpecVersions));
+        Assert.Equal(new[] { "pachtvertrag-field-spec/v10", "pachtvertrag-field-spec/v11" }, leaseRequest.AdditionalFieldSpecVersions.ToArray());
         Assert.True(leaseRequest.SupportsFieldSpecVersion("pachtvertrag-field-spec/v9"));
         Assert.True(leaseRequest.SupportsFieldSpecVersion("pachtvertrag-field-spec/v10"));
-        Assert.False(leaseRequest.SupportsFieldSpecVersion("pachtvertrag-field-spec/v11"));
+        Assert.True(leaseRequest.SupportsFieldSpecVersion("pachtvertrag-field-spec/v11"));
+        Assert.False(leaseRequest.SupportsFieldSpecVersion("pachtvertrag-field-spec/v12"));
         Assert.False(leaseRequest.SupportsFieldSpecVersion("mitgliedsantrag-field-spec/v6"));
     }
 
