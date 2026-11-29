@@ -324,7 +324,13 @@ export async function drawPdfTemplate(pdfLib, templateBytes, specs, values, sign
       page.drawText(value, { x: x + 1.8, y: pdfY + h - size, size, font, color: rgb(0, 0, 0) });
     }
   }
-  // v10 contains dedicated, role-aware caption fields. Legacy overlay would corrupt them.
-  if (!specs.some((field) => field.name === "zweite_partei_rolle")) drawSecondPrivatePartyLabels(pdf, secondPrivatePartyRole, font, pdfLib);
+  // The single-applicant v6 form has its own representative section on page 1.
+  // The historical second-party overlay belongs to a different geometry.
+  const membershipV6Layout = specs.some((field) => field.name === "antrag_nebenmitglied")
+    && specs.some((field) => field.name === "aufnahme_bestaetigt");
+  if (!membershipV6Layout) {
+    // v10 contains dedicated, role-aware caption fields. Legacy overlay would corrupt them.
+    if (!specs.some((field) => field.name === "zweite_partei_rolle")) drawSecondPrivatePartyLabels(pdf, secondPrivatePartyRole, font, pdfLib);
+  }
   return await pdf.save();
 }

@@ -94,5 +94,19 @@ for (const kind of ["aktiv", "passiv", "nebenmitglied"]) {
     assert.ok(fields.some(field => field.name === "aufnahme_abgelehnt"));
     assert.ok(fields.some(field => field.name === "aufnahme_bestaetigt"));
     assert.ok(Object.keys(values).every(key => !key.startsWith("aufnahme")));
+    // Validate the actual generated PDF content, not merely the requested values.
+    const contents = document.getPage(0).node.Contents();
+    const refs = contents instanceof pdfLib.PDFArray ? contents.asArray() : [contents];
+    const operators = refs.map(ref => {
+      const stream = document.context.lookup(ref);
+      return stream instanceof pdfLib.PDFRawStream
+        ? Buffer.from(pdfLib.decodePDFRawStream(stream).decode()).toString("latin1") : "";
+    }).join("\n").toUpperCase();
+    const hasText = value => operators.includes(Buffer.from(value, "latin1").toString("hex").toUpperCase());
+    for (const label of ["Name, Vorname gesetzliche/r Vertreter/in", "Mitgliedsnummer gesetzliche/r Vertreter/in", "Anschrift gesetzliche/r Vertreter/in", "Telefon / E-Mail gesetzliche/r Vertreter/in"]) {
+      assert.equal(hasText(label), false, "Legacy layout overlay: " + label);
+    }
+    if (representative) assert.equal(hasText("Test Vertretung"), true);
+    assert.equal(hasText("Antrags-Nr. 10001"), true);
   });
 }
