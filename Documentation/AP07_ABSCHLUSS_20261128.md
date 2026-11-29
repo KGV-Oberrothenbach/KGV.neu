@@ -1,0 +1,12 @@
+# AP07 – Abschluss der fachlichen Nachprüfung, 28.11.2026
+
+- Arbeitsregeln: `Documentation/KGV_TECHNISCHE_ARBEITSREGELN.md` (main, Stand 27.11.2026).
+- Basis: `0c8749060bafbeb4a04c0f28d16874f091929821`; Branch `work/ap08-jae-perf-20261127`.
+- Ausschließlich DemoDB `ymxhszxfutjnljiuciyj`, 304 Migrationen. Keine Produktivänderung, kein WPF, kein Release.
+- Nachsorge: Migration `20261127231933`, synthetische Nachsorge 3, Pacht 19, Parzelle 920015. Ende am 28.11.2026, Grund Entlassung. Unabhängiger SQL-Nachweis: genau ein Abschluss-Auditereignis. Vorherige HTTP-Teilberichte enthielten unvollständige Response-Darstellung; Abschlusszustand unabhängig verifiziert.
+- OTP-Nachtest: echte Recovery-Verifikation HTTP 200, richtige Demo-Identität, Logout 204, keine Passwortänderung. Keine erneute OTP-Anforderung erforderlich.
+- Versand: 34/34 authentifizierte HTTP-Prüfungen im letzten Lauf bestanden. Unberechtigte Vorbereitung/Versand abgelehnt; bestehende Versand-ID 2 (Vorgang 7, Revision 1) wiederverwendet; Vertrag und Satzung als digitale Anlagen; erfolgreicher SMTP-Aufruf 200; erneuter Versand 403.
+- SQL unabhängig: Versand-ID 2 und Empfänger-ID 2 versendet; genau ein Versuch ID 1, SMTP-Message-ID vorhanden, keine Fehler, Reservierung `contract:2:2` bestätigt. Versand 2026-11-28 19:40:06 UTC. E-Mail-Einwilligungen des synthetischen Mitglieds wieder false; A/D 16/15 effektive Rechte und 5/9 Overrides; temporäre Rechte entfernt. Testdaten bleiben erhalten. SMTP-Annahme nachgewiesen, tatsächlicher Posteingang nicht separat geprüft.
+- Audit-Befund: gespeichertes `gestartet_am` des Versuchs liegt aufgrund des DB-Insert-Defaults ca. 99 ms nach `abgeschlossen_am`. Keine Auswirkung auf nachgewiesenen Versandstatus oder Idempotenz; gesondert für korrekte Zeitmessung bearbeiten, nicht den erfolgreich getesteten Quellcode stillschweigend ändern.
+- Ursache der früheren HTTP 500: uneinheitliche SMTP-Secret-Namen. Demo-Edge Version 7 berücksichtigt kanonische und bestehende Alias-Namen, prüft Port und protokolliert ausschließlich feste Diagnosecodes. JWT-Prüfung und Reservierungs-/Doppelversandschutz unverändert. Geprüfter Quellblob `3c2c93fad3afc5129d5afc3371cdd1768d90c64a`; Deployment-Bundle-SHA-256 `9bd1f527a2f105c8a137b2de5bf8a76104a74411a8258db9aae8af0fae9402b3`.
+- Dieser Abschluss umfasst die nachgewiesene Fachfunktion; Git-Push und CI müssen separat belegt werden. Kein erneuter Versand. Keine Produktionsfreigabe.

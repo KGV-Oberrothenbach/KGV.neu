@@ -19,6 +19,8 @@ public sealed class MembershipBoardReviewRecord : BaseModel
     [Column("nein_stimmen")] public int NeinStimmen { get; set; }
     [Column("einstimmig_ja")] public bool EinstimmigJa { get; set; }
     [Column("konflikt")] public bool Konflikt { get; set; }
+    [Column("aufnahmebestaetigung_vorgang_id")] public long? DecisionDocumentProcessId { get; set; }
+    [Column("aufnahmebestaetigung_dokument_id")] public long? DecisionDocumentId { get; set; }
 }
 
 [Table("mitgliedsaufnahme_abstimmung_snapshot_person")]

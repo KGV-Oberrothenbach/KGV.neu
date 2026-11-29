@@ -2,6 +2,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { PDFDocument, PDFName, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 import { usesPersistentMembershipSignatures } from "./membership-application-policy.ts";
 import { isEligibleLeaseTenantRecord } from "./lease-contract-policy.ts";
+import { buildLeaseV10Fields } from "./pachtvertrag-v10-fields.mjs";
+import { buildLeaseEvidenceFields } from "./lease-evidence-fields.mjs";
 import {
   assertLeaseSignaturePartyMatch,
   createSupabaseLeaseSignatureStore,
@@ -26,6 +28,7 @@ const membershipApplicationTemplateKey = "mitgliedsantrag";
 const membershipApplicationFieldSpecV2 = "mitgliedsantrag-field-spec/v2";
 const membershipApplicationFieldSpecV4 = "mitgliedsantrag-field-spec/v4";
 const membershipApplicationFieldSpecV5 = "mitgliedsantrag-field-spec/v5";
+const membershipApplicationFieldSpecV6 = "mitgliedsantrag-field-spec/v6";
 // The v1 field spec is expressed in renderer-neutral top-left coordinates. The
 // published MAUI/PdfSharpCore version is therefore the approved source contract
 // for the pdf-lib renderer as well; a different version is rejected explicitly.
@@ -33,6 +36,10 @@ const membershipApplicationRendererVersion = "top-left/v1";
 const membershipApplicationRequiredFieldsV2 = ["ausstellungsdatum", "dokument_ort", "mitglied_name", "mitglied_vorname", "mitglied_geburtsdatum", "mitglied_aufnahme_ab", "mitglied_telefon", "mitglied_mobil", "mitglied_email", "mitglied_anschrift_mehrzeilig", "zweite_partei_bezeichnung", "zweite_partei_name", "zweite_partei_vorname", "zweite_partei_geburtsdatum", "zweite_partei_telefon", "zweite_partei_mobil", "zweite_partei_email", "zweite_partei_anschrift_mehrzeilig", "mitgliedsbeitrag_jaehrlich", "mitgliedsbeitrag_anteilig", "beitragsmonate", "aufnahmegebuehr", "vereinsunterlagen_nachweis", "unterschrift_ort", "unterschrift_datum", "unterschrift_antragsteller", "unterschrift_zweite_partei", "unterschrift_zweite_partei_bezeichnung", "unterschrift_verein", "vereins_unterzeichner", "mitglied_einwilligung_info_mail", "mitglied_einwilligung_rechnung_mail", "mitglied_einwilligung_whatsapp", "mitglied_datenschutz_unterschrift", "mitglied_datenschutz_unterschrift_bezeichnung", "zweite_partei_einwilligung_info_mail", "zweite_partei_einwilligung_rechnung_mail", "zweite_partei_einwilligung_whatsapp", "zweite_partei_datenschutz_unterschrift", "zweite_partei_datenschutz_unterschrift_bezeichnung"];
 const membershipApplicationRequiredFieldsV4 = ["unterschrift_antragsteller_antrag", "unterschrift_antragsteller_datenschutz", "unterschrift_zweite_partei_antrag", "unterschrift_zweite_partei_datenschutz", "unterschrift_vorstand_1", "unterschrift_vorstand_2", "vereinsunterzeichner_1", "vereinsunterzeichner_2"];
 const membershipApplicationRequiredFieldsV5 = [...membershipApplicationRequiredFieldsV4, "antragsnummer"];
+const membershipApplicationRequiredFieldsV6 = [...membershipApplicationRequiredFieldsV5,
+  "antrag_aktiv", "antrag_passiv", "antrag_nebenmitglied", "bezugsmitglied", "bezugsparzelle",
+  "mitglied_anschrift_einzeilig", "mitglied_telefon_anzeige", "vertreter_ort_datum",
+];
 const leaseTemplateKey = "pachtvertrag";
 const leaseFieldSpecV3 = "pachtvertrag-field-spec/v3";
 const leaseFieldSpecV4 = "pachtvertrag-field-spec/v4";
@@ -41,6 +48,8 @@ const leaseFieldSpecV6 = "pachtvertrag-field-spec/v6";
 const leaseFieldSpecV7 = "pachtvertrag-field-spec/v7";
 const leaseFieldSpecV8 = "pachtvertrag-field-spec/v8";
 const leaseFieldSpecV9 = "pachtvertrag-field-spec/v9";
+const leaseFieldSpecV10 = "pachtvertrag-field-spec/v10";
+const leaseFieldSpecV11 = "pachtvertrag-field-spec/v11";
 const leaseRendererVersion = "top-left/v1";
 const leaseRequiredFields = ["paechter_name", "mitgliedsnummer", "paechter_geburtsdatum", "paechter_anschrift", "paechter_kontakt", "zweite_partei_bezeichnung", "zweite_partei_name", "zweite_partei_mitgliedsnummer", "zweite_partei_geburtsdatum", "zweite_partei_anschrift", "zweite_partei_kontakt", "parzelle_nr", "lage_anlage", "flaeche_qm", "vertragsbeginn", "uebergabe_datum", "probephase_bis", "pachtzins_jahr", "pacht_pro_qm", "faelligkeit", "altvertrag_hinweis", "vereinsunterlagen_nachweis", "weitere_vereinbarungen", "ort_datum", "paechter_druckname", "unterschrift_paechter", "unterschrift_vorstand", "unterschrift_zweite_partei", "vereins_unterzeichner"];
 const leaseRequiredFieldsV4 = ["unterschrift_paechter_1", "unterschrift_paechter_2", "unterschrift_vorstand_1", "unterschrift_vorstand_2", "vereinsunterzeichner_1", "vereinsunterzeichner_2"];
@@ -49,12 +58,14 @@ const leaseRequiredFieldsV6 = ["verein_name", "vereinsregister", "paechter_name"
 const leaseRequiredFieldsV7 = ["verein_name", "vereinsregister", "paechter_name", "mitgliedsnummer", "paechter_geburtsdatum", "paechter_anschrift", "zweite_partei_name", "zweite_partei_mitgliedsnummer", "zweite_partei_geburtsdatum", "zweite_partei_anschrift", "vereins_anschrift_fusszeile", "vorstand_fusszeile", "unterschrift_paechter_1", "unterschrift_paechter_2", "unterschrift_vorstand_1", "unterschrift_vorstand_2", "vereinsunterzeichner_1", "vereinsunterzeichner_2"];
 const leaseRequiredFieldsV8 = ["verein_name", "vereinsregister", "paechter_name", "mitgliedsnummer", "paechter_geburtsdatum", "paechter_anschrift", "zweite_partei_name", "zweite_partei_mitgliedsnummer", "zweite_partei_geburtsdatum", "zweite_partei_anschrift", "vereinsangaben_fusszeile", "vorstand_fusszeile", "unterschrift_paechter_1", "unterschrift_paechter_2", "unterschrift_vorstand_1", "unterschrift_vorstand_2", "vereinsunterzeichner_1", "vereinsunterzeichner_2"];
 const leaseRequiredFieldsV9 = [...leaseRequiredFieldsV8, "vertragsnummer"];
-const membershipApplicationTemplate: PdfTemplateDescriptor = { templateKey: membershipApplicationTemplateKey, expectedFieldSpecVersions: [membershipApplicationFieldSpecV2, membershipApplicationFieldSpecV4, membershipApplicationFieldSpecV5], expectedRendererVersion: membershipApplicationRendererVersion, requiredFieldsByVersion: { [membershipApplicationFieldSpecV2]: membershipApplicationRequiredFieldsV2, [membershipApplicationFieldSpecV4]: membershipApplicationRequiredFieldsV4, [membershipApplicationFieldSpecV5]: membershipApplicationRequiredFieldsV5 }, displayName: "Mitgliedsantrag" };
-const leaseTemplate: PdfTemplateDescriptor = { templateKey: leaseTemplateKey, expectedFieldSpecVersions: [leaseFieldSpecV3, leaseFieldSpecV4, leaseFieldSpecV5, leaseFieldSpecV6, leaseFieldSpecV7, leaseFieldSpecV8, leaseFieldSpecV9], expectedRendererVersion: leaseRendererVersion, requiredFieldsByVersion: { [leaseFieldSpecV3]: leaseRequiredFields, [leaseFieldSpecV4]: leaseRequiredFieldsV4, [leaseFieldSpecV5]: leaseRequiredFieldsV5, [leaseFieldSpecV6]: leaseRequiredFieldsV6, [leaseFieldSpecV7]: leaseRequiredFieldsV7, [leaseFieldSpecV8]: leaseRequiredFieldsV8, [leaseFieldSpecV9]: leaseRequiredFieldsV9 }, displayName: "Pachtvertrag" };
+const leaseRequiredFieldsV10 = ["vertragsnummer","verein_name","vereinsregister","paechter_name","mitgliedsnummer","paechter_geburtsdatum","paechter_anschrift","zweite_partei_name","zweite_partei_mitgliedsnummer","zweite_partei_geburtsdatum","zweite_partei_anschrift","altvertrag_hinweis","lage_anlage","parzelle_nr","lage_beschreibung","flaeche_qm","flaechenbasis_nachweis","vertragsbeginn","uebergabe_datum","pacht_pro_qm_zahl","flaeche_qm_wiederholung","pachtzins_jahr_zahl","faelligkeit","vereinsangaben_fusszeile","vorstand_fusszeile","weitere_vereinbarungen","ort_datum","unterschrift_paechter_1","unterschrift_paechter_2","vereinsunterzeichner_1","unterschrift_vorstand_1","vereinsunterzeichner_2","unterschrift_vorstand_2","zweite_partei_rolle","zweite_partei_signatur_rolle"];
+const membershipApplicationTemplate: PdfTemplateDescriptor = { templateKey: membershipApplicationTemplateKey, expectedFieldSpecVersions: [membershipApplicationFieldSpecV2, membershipApplicationFieldSpecV4, membershipApplicationFieldSpecV5, membershipApplicationFieldSpecV6], expectedRendererVersion: membershipApplicationRendererVersion, requiredFieldsByVersion: { [membershipApplicationFieldSpecV2]: membershipApplicationRequiredFieldsV2, [membershipApplicationFieldSpecV4]: membershipApplicationRequiredFieldsV4, [membershipApplicationFieldSpecV5]: membershipApplicationRequiredFieldsV5, [membershipApplicationFieldSpecV6]: membershipApplicationRequiredFieldsV6 }, displayName: "Mitgliedsantrag" };
+const leaseRequiredFieldsV11 = ["vertragsnummer","verein_name","vereinsregister","paechter_name","mitgliedsnummer","paechter_geburtsdatum","paechter_anschrift","zweite_partei_name","zweite_partei_mitgliedsnummer","zweite_partei_geburtsdatum","zweite_partei_anschrift","altvertrag_hinweis","lage_anlage","parzelle_nr","lage_beschreibung","flaeche_qm","flaechenbasis_nachweis","vertragsbeginn","uebergabe_datum","pacht_pro_qm_zahl","flaeche_qm_wiederholung","pachtzins_jahr_zahl","faelligkeit","vereinsangaben_fusszeile","vorstand_fusszeile","weitere_vereinbarungen","ort_datum","unterschrift_paechter_1","unterschrift_paechter_2","vereinsunterzeichner_1","unterschrift_vorstand_1","vereinsunterzeichner_2","unterschrift_vorstand_2","zweite_partei_rolle","zweite_partei_signatur_rolle","kgo_fassung","anlage_kleingartenordnung","nachweis_kleingartenordnung","anlage_beitragsordnung","nachweis_beitragsordnung","anlage_arbeitsordnung","nachweis_arbeitsordnung"];
+const leaseTemplate: PdfTemplateDescriptor = { templateKey: leaseTemplateKey, expectedFieldSpecVersions: [leaseFieldSpecV3, leaseFieldSpecV4, leaseFieldSpecV5, leaseFieldSpecV6, leaseFieldSpecV7, leaseFieldSpecV8, leaseFieldSpecV9, leaseFieldSpecV10, leaseFieldSpecV11], expectedRendererVersion: leaseRendererVersion, requiredFieldsByVersion: { [leaseFieldSpecV3]: leaseRequiredFields, [leaseFieldSpecV4]: leaseRequiredFieldsV4, [leaseFieldSpecV5]: leaseRequiredFieldsV5, [leaseFieldSpecV6]: leaseRequiredFieldsV6, [leaseFieldSpecV7]: leaseRequiredFieldsV7, [leaseFieldSpecV8]: leaseRequiredFieldsV8, [leaseFieldSpecV9]: leaseRequiredFieldsV9, [leaseFieldSpecV10]: leaseRequiredFieldsV10, [leaseFieldSpecV11]: leaseRequiredFieldsV11 }, displayName: "Pachtvertrag" };
 const maintenanceRequiredFields = ["unterschrift_mitglied", "unterschrift_vorstand_1", "unterschrift_vorstand_2", "vereinsunterzeichner_1", "vereinsunterzeichner_2"];
-const maintenanceTemplate: PdfTemplateDescriptor = { templateKey: "wartungsvertrag", expectedFieldSpecVersions: ["wartungsvertrag-field-spec/v1", "wartungsvertrag-field-spec/v2"], expectedRendererVersion: "top-left/v1", requiredFieldsByVersion: { "wartungsvertrag-field-spec/v1": maintenanceRequiredFields, "wartungsvertrag-field-spec/v2": [...maintenanceRequiredFields, "vertragsnummer"] }, displayName: "Wartungsvertrag" };
+const maintenanceTemplate: PdfTemplateDescriptor = { templateKey: "wartungsvertrag", expectedFieldSpecVersions: ["wartungsvertrag-field-spec/v1", "wartungsvertrag-field-spec/v2", "wartungsvertrag-field-spec/v3"], expectedRendererVersion: "top-left/v1", requiredFieldsByVersion: { "wartungsvertrag-field-spec/v1": maintenanceRequiredFields, "wartungsvertrag-field-spec/v2": [...maintenanceRequiredFields, "vertragsnummer"], "wartungsvertrag-field-spec/v3": ["vertragsnummer","mitglied_name","mitgliedsnummer","parzelle_nummer","wartungsvertrag_titel","wartungsvertrag_bereich","saisonjahr","wartungsvertrag_beschreibung","arbeitsstundenwirkung","wartungsvertrag_bemerkung","ort_datum","unterschrift_mitglied","vereinsunterzeichner_1","unterschrift_vorstand_1","vereinsunterzeichner_2","unterschrift_vorstand_2"] }, displayName: "Wartungsvertrag" };
 const maintenanceExtensionRequiredFields = ["saisonjahr", "mitglied_name", "mitgliedsnummer", "parzelle_nummer", "wartungsvertrag_titel", "wartungsvertrag_beschreibung", "arbeitsstundenwirkung", "wartungsvertrag_bemerkung", "verlaengerungsentscheidung_datum", "verlaengerungsmitteilung_erstellt_am"];
-const maintenanceExtensionTemplate: PdfTemplateDescriptor = { templateKey: "wartungsvertrag-verlaengerung", expectedFieldSpecVersions: ["wartungsvertrag-verlaengerung-field-spec/v1", "wartungsvertrag-verlaengerung-field-spec/v2"], expectedRendererVersion: "top-left/v1", requiredFieldsByVersion: { "wartungsvertrag-verlaengerung-field-spec/v1": maintenanceExtensionRequiredFields, "wartungsvertrag-verlaengerung-field-spec/v2": [...maintenanceExtensionRequiredFields, "vertragsnummer"] }, displayName: "Wartungsvertragsverlängerung" };
+const maintenanceExtensionTemplate: PdfTemplateDescriptor = { templateKey: "wartungsvertrag-verlaengerung", expectedFieldSpecVersions: ["wartungsvertrag-verlaengerung-field-spec/v1", "wartungsvertrag-verlaengerung-field-spec/v2", "wartungsvertrag-verlaengerung-field-spec/v3"], expectedRendererVersion: "top-left/v1", requiredFieldsByVersion: { "wartungsvertrag-verlaengerung-field-spec/v1": maintenanceExtensionRequiredFields, "wartungsvertrag-verlaengerung-field-spec/v2": [...maintenanceExtensionRequiredFields, "vertragsnummer"], "wartungsvertrag-verlaengerung-field-spec/v3": ["vertragsnummer","mitglied_name","mitgliedsnummer","parzelle_nummer","wartungsvertrag_titel","saisonjahr","wartungsvertrag_beschreibung","arbeitsstundenwirkung","wartungsvertrag_bemerkung","verlaengerungsentscheidung_datum","verlaengerungsmitteilung_erstellt_am"] }, displayName: "Wartungsvertragsverlängerung" };
 const admissionConfirmationTemplate: PdfTemplateDescriptor = { templateKey: "aufnahmebestaetigung", expectedFieldSpecVersions: ["aufnahmebestaetigung-field-spec/v1"], expectedRendererVersion: "top-left/v1", requiredFieldsByVersion: { "aufnahmebestaetigung-field-spec/v1": ["absender_name", "absender_anschrift", "empfaenger_block", "datum", "betreff", "antragsnummer", "mitgliedsnummer", "mitglied_vorname", "mitglied_name", "mitglied_seit", "anrede", "brieftext", "abschluss", "fusszeile_verein", "fusszeile_bank", "fusszeile_vorstand"] }, displayName: "Aufnahmebestätigung" };
 
 function formatDate(value?: string | null) { if (!value) return ""; const date = new Date(`${value.slice(0, 10)}T12:00:00Z`); return Number.isNaN(date.valueOf()) ? "" : new Intl.DateTimeFormat("de-DE", { timeZone: "UTC" }).format(date); }
@@ -157,8 +168,27 @@ async function requireFachrecht(auth: Awaited<ReturnType<typeof authenticate>>, 
 }
 
 async function sha256(bytes: Uint8Array) { const digest = await crypto.subtle.digest("SHA-256", bytes); return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join(""); }
-async function loadPublishedPdfTemplate(auth: Awaited<ReturnType<typeof authenticate>>, descriptor: PdfTemplateDescriptor) {
-  return loadSharedPublishedPdfTemplate(createSupabaseTemplateStore(auth.admin), descriptor);
+async function loadPublishedPdfTemplate(auth: Awaited<ReturnType<typeof authenticate>>, descriptor: PdfTemplateDescriptor, version: string | null = null) {
+  return loadSharedPublishedPdfTemplate(createSupabaseTemplateStore(auth.admin), descriptor, version);
+}
+
+async function leaseFrozenEvidence(auth: Awaited<ReturnType<typeof authenticate>>, id: number, memberId: number, parcelId: number, revision: number | null, required: boolean) {
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    if (required) throw new Error("Der Pachtvertrags-Unterlagennachweis benötigt einen gespeicherten Vorgang.");
+    return buildLeaseEvidenceFields(null);
+  }
+  const { data: process, error } = await auth.admin.from("kommunikationsvorgang")
+    .select("id,vorgangstyp,dokumenttyp,mitglied_id,parzelle_id,revision,signatur_revision,status,zugewiesen_an,entwurf_daten")
+    .eq("id", id).maybeSingle();
+  if (error || !process || process.vorgangstyp !== "vertrag_signatur" || process.dokumenttyp !== "pachtvertrag"
+    || Number(process.mitglied_id) !== memberId || Number(process.parzelle_id) !== parcelId || process.zugewiesen_an !== auth.userId)
+    throw new Error("AUTH:Kein Zugriff auf den Pachtvertrags-Unterlagennachweis.");
+  if (required && (process.status !== "zur_signatur" || Number(process.revision) !== revision || Number(process.signatur_revision) !== revision))
+    throw new Error("Der Unterlagennachweis gehört nicht zur eingefrorenen Signaturrevision.");
+  if (!required && !["vorbereitet", "zur_signatur"].includes(process.status))
+    throw new Error("Der Pachtvertrag befindet sich nicht im Vorschauzustand.");
+  const draft = process.entwurf_daten as Record<string, unknown> | null;
+  return buildLeaseEvidenceFields(draft?.vereinsunterlagen_nachweis, { required });
 }
 
 const membershipV4SignatureFields: Record<string, string> = {
@@ -340,10 +370,44 @@ Deno.serve(async (req) => {
     if (type === "aufnahmebestaetigung" && action !== "finalize") return errorResponse(400, "BAD_REQUEST", "Aufnahmebestätigungen werden ausschließlich final nach der positiven Aufnahmeentscheidung erzeugt.", requestId);
     if (type === "wartungsvertrag_verlaengerung" && action !== "finalize") return errorResponse(400, "BAD_REQUEST", "Verlängerungsmitteilungen werden ausschließlich final und ohne Signaturen erzeugt.", requestId);
     if ((type === "wartungsvertrag" || type === "wartungsvertrag_verlaengerung" || type === "aufnahmebestaetigung") && (!Number.isSafeInteger(sourceKommunikationsvorgangId) || sourceKommunikationsvorgangId <= 0)) return errorResponse(400, "BAD_REQUEST", "Kommunikationsvorgang ist für die Dokumentfinalisierung erforderlich.", requestId);
-    if (action === "finalize" && type === "mitgliedsantrag" && (!Number.isSafeInteger(memberId) || memberId <= 0)) {
-      const { data: vorgang, error } = await auth.admin.from("kommunikationsvorgang").select("mitglied_id").eq("id", sourceKommunikationsvorgangId).maybeSingle();
-      if (error || !vorgang || !Number.isSafeInteger(vorgang.mitglied_id)) return errorResponse(400, "BAD_REQUEST", "Der Kommunikationsvorgang enthält kein gültiges Mitglied.", requestId);
-      memberId = Number(vorgang.mitglied_id);
+    let membershipTemplateVersion: string | null = null;
+    let membershipSignatureRevision: number | null = null;
+    let membershipDraft: Record<string, unknown> | null = null;
+    if (type === "mitgliedsantrag" && Number.isSafeInteger(sourceKommunikationsvorgangId) && sourceKommunikationsvorgangId > 0) {
+      const { data: process, error } = await auth.admin.from("kommunikationsvorgang")
+        .select("mitglied_id,zugewiesen_an,status,revision,signatur_revision,mitgliedsantrag_vorlage_version,final_dokument_id,entwurf_daten")
+        .eq("id", sourceKommunikationsvorgangId).eq("vorgangstyp", "vertrag_signatur").eq("dokumenttyp", "mitgliedsantrag").maybeSingle();
+      if (error) throw error;
+      if (!process || process.zugewiesen_an !== auth.userId || !Number.isSafeInteger(process.mitglied_id)
+          || (Number.isSafeInteger(memberId) && memberId > 0 && memberId !== Number(process.mitglied_id))) {
+        return errorResponse(403, "FORBIDDEN", "Der Mitgliedsantrag ist diesem Benutzer oder Mitglied nicht zugewiesen.", requestId);
+      }
+      memberId = Number(process.mitglied_id);
+      membershipTemplateVersion = process.mitgliedsantrag_vorlage_version;
+      membershipSignatureRevision = process.signatur_revision;
+      membershipDraft = process.entwurf_daten as Record<string, unknown> | null;
+      if (membershipTemplateVersion === "v6") {
+        if (!membershipDraft || Number(membershipDraft.memberId) !== memberId || !safe(membershipDraft.startDate)) {
+          return errorResponse(409, "CONFLICT", "Der gespeicherte Mitgliedsantrag ist unvollständig.", requestId);
+        }
+        body.start_date = safe(membershipDraft.startDate);
+        const representative = membershipDraft.representative as Record<string, unknown> | null;
+        body.representative = representative ? {
+          mode: representative.mode === "existing" ? "existing" : "manual",
+          member_id: Number(representative.memberId), vorname: safe(representative.vorname), nachname: safe(representative.nachname),
+          adresse_abweichend: representative.adresseAbweichend === true || representative.adresse_abweichend === true,
+          adresse: safe(representative.adresse), plz: safe(representative.plz), ort: safe(representative.ort),
+        } : undefined;
+      }
+      if (action === "finalize") {
+        if (!Number.isSafeInteger(membershipSignatureRevision) || (body.source_revision !== undefined && sourceRevision !== membershipSignatureRevision)) {
+          return errorResponse(409, "CONFLICT", "Die Signaturrevision des Mitgliedsantrags stimmt nicht überein.", requestId);
+        }
+        if (Number.isSafeInteger(process.final_dokument_id) && process.final_dokument_id > 0) {
+          return json(200, { success: true, document_id: process.final_dokument_id, message: "Vorhandenes finales Dokument wurde wiederverwendet." });
+        }
+        if (process.status !== "zur_signatur") return errorResponse(409, "CONFLICT", "Der Mitgliedsantrag ist nicht zur Finalisierung bereit.", requestId);
+      }
     }
     const maintenancePreview = type === "wartungsvertrag" && action === "preview" ? await loadMaintenanceDraft(auth, sourceKommunikationsvorgangId) : null;
     const maintenancePersistent = type === "wartungsvertrag" && action === "finalize" ? await loadPersistentMaintenanceSignatures(auth, sourceKommunikationsvorgangId) : null;
@@ -357,7 +421,12 @@ Deno.serve(async (req) => {
     if (action === "finalize" && type !== "mitgliedsantrag" && type !== "pachtvertrag" && type !== "wartungsvertrag" && type !== "wartungsvertrag_verlaengerung" && type !== "aufnahmebestaetigung" && (!signatures.member || !signatures.board)) return errorResponse(400, "BAD_REQUEST", "Unterschrift des Mitglieds und des Vereins sind erforderlich.", requestId);
     let pdf: Uint8Array; let title: string; let owner: { kind: "mitglied" | "parzelle"; id: number }; let protocolIdToComplete: number | null = null; let maintenanceAssignmentId: number | null = null; let fachnummer: number | null = null;
     if (type === "mitgliedsantrag") {
-      if (member.hauptmitglied_id !== null && member.hauptmitglied_id !== undefined) throw new Error("Für Nebenmitglieder kann kein eigener Mitgliedsantrag erstellt werden.");
+      const template = await loadPublishedPdfTemplate(auth, membershipApplicationTemplate, membershipTemplateVersion);
+      const isV6 = template.fieldSpecVersion === membershipApplicationFieldSpecV6;
+      const hasMainMember = member.hauptmitglied_id !== null && member.hauptmitglied_id !== undefined;
+      if (!isV6 && hasMainMember) throw new Error("Für Nebenmitglieder ist ein eigener Mitgliedsantrag ab Vorlage v6 erforderlich.");
+      if (isV6 && (!membershipDraft || membershipTemplateVersion !== "v6")) throw new Error("Der Mitgliedsantrag v6 benötigt einen gebundenen Vorgang.");
+      if (isV6 && membershipDraft?.includeSecondaryMember === true) throw new Error("Der Mitgliedsantrag v6 ist an genau eine antragstellende Person gebunden.");
       const { data: applicationDocuments, error: applicationDocumentsError } = await auth.admin.from("dokument").select("titel,dateiname").eq("mitglied_id", memberId).is("archiviert_at", null);
       if (applicationDocumentsError) throw applicationDocumentsError;
       if (member.aufnahme_status === "aufgenommen" && (applicationDocuments ?? []).some((document) => documentStatus(document, "mitgliedsantrag") === "signiert")) throw new Error("Für dieses Mitglied liegt bereits ein signierter Mitgliedsantrag vor.");
@@ -365,14 +434,13 @@ Deno.serve(async (req) => {
       let representative: Record<string, unknown> | null = null;
       const minor = isMinorAt(member, startDate);
       let secondaryMember: Record<string, unknown> | null = null;
-      if (!minor && body.include_secondary_member === true) {
+      if (!isV6 && !minor && body.include_secondary_member === true) {
         const { data, error } = await auth.admin.from("mitglied").select("*").eq("hauptmitglied_id", memberId).order("id", { ascending: true }).limit(1).maybeSingle();
         if (error || !data || Number(data.hauptmitglied_id) !== memberId) throw new Error("Das ausgewählte Nebenmitglied ist nicht mehr dem Antragsteller zugeordnet.");
         secondaryMember = data;
       }
-      const template = await loadPublishedPdfTemplate(auth, membershipApplicationTemplate);
       let applicationNumber = "";
-      if (template.fieldSpecVersion === membershipApplicationFieldSpecV5 && Number.isSafeInteger(sourceKommunikationsvorgangId) && sourceKommunikationsvorgangId > 0) {
+      if ((isV6 || template.fieldSpecVersion === membershipApplicationFieldSpecV5) && membershipSignatureRevision !== null) {
         const { data: reservation, error: reservationError } = await auth.admin.from("fachnummer_reservierung").select("nummer,art,quelle_art,quelle_id").eq("quelle_art", "kommunikationsvorgang").eq("quelle_id", sourceKommunikationsvorgangId).maybeSingle();
         if (reservationError || !reservation || reservation.art !== "mitgliedsantrag" || Number(reservation.quelle_id) !== sourceKommunikationsvorgangId || !Number.isSafeInteger(Number(reservation.nummer)) || Number(reservation.nummer) < 10000 || Number(reservation.nummer) > 19999)
           throw new Error("Für den signaturbereiten Mitgliedsantrag fehlt eine gültige reservierte Antragsnummer.");
@@ -384,12 +452,33 @@ Deno.serve(async (req) => {
       const secondPrivateParty = representative ?? secondaryMember;
       const values: Record<string, string> = { ausstellungsdatum: formatDate(new Date().toISOString()), dokument_ort: configurationSnapshot!.dokumentOrt, mitglied_name: safe(member.name), mitglied_vorname: safe(member.vorname), mitglied_geburtsdatum: formatDate(member.geburtsdatum), mitglied_aufnahme_ab: formatDate(startDate), mitglied_telefon: safe(member.telefon), mitglied_mobil: safe(member.handy), mitglied_email: safe(member.email), mitglied_anschrift_mehrzeilig: `${safe(member.adresse)}\n${safe(member.plz)} ${safe(member.ort)}`.trim(), zweite_partei_bezeichnung: secondPrivateParty ? (representative ? "Gesetzliche Vertretung minderjähriger Antragsteller/in" : "Nebenmitglied") : "", zweite_partei_name: safe(secondPrivateParty?.name), zweite_partei_vorname: safe(secondPrivateParty?.vorname), zweite_partei_geburtsdatum: formatDate(secondPrivateParty?.geburtsdatum), zweite_partei_telefon: safe(secondPrivateParty?.telefon), zweite_partei_mobil: safe(secondPrivateParty?.handy), zweite_partei_email: safe(secondPrivateParty?.email), zweite_partei_anschrift_mehrzeilig: secondPrivateParty ? `${safe(secondPrivateParty.adresse)}\n${safe(secondPrivateParty.plz)} ${safe(secondPrivateParty.ort)}`.trim() : "", mitgliedsbeitrag_jaehrlich: money(fee), mitgliedsbeitrag_anteilig: money(Math.round(fee * months / 12 * 100) / 100), beitragsmonate: String(months), aufnahmegebuehr: money(admission), vereinsunterlagen_nachweis: safe(body.club_documents_snapshot), unterschrift_ort: configurationSnapshot!.dokumentOrt, unterschrift_datum: formatDate(new Date().toISOString()), unterschrift_zweite_partei_bezeichnung: representative ? "Unterschrift gesetzliche Vertretung" : secondaryMember ? "Unterschrift Nebenmitglied" : "", mitglied_einwilligung_whatsapp: member.whatsapp_einwilligung ? "true" : "", mitglied_einwilligung_rechnung_mail: member.email_rechnung_einwilligung ? "true" : "", mitglied_einwilligung_info_mail: member.email_info_einwilligung ? "true" : "" };
       values.antragsnummer = applicationNumber;
+      if (isV6) {
+        const kind = membershipDraft?.applicationKind;
+        if ((kind !== "aktiv" && kind !== "passiv" && kind !== "nebenmitglied") || ((kind === "nebenmitglied") !== hasMainMember)) {
+          throw new Error("Die gespeicherte Antragsart passt nicht zur Mitgliedszuordnung.");
+        }
+        values.antrag_aktiv = kind === "aktiv" ? "true" : "";
+        values.antrag_passiv = kind === "passiv" ? "true" : "";
+        values.antrag_nebenmitglied = kind === "nebenmitglied" ? "true" : "";
+        values.mitglied_anschrift_einzeilig = [safe(member.adresse), [safe(member.plz), safe(member.ort)].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+        values.mitglied_telefon_anzeige = safe(member.telefon) || safe(member.handy);
+        values.zweite_partei_name = representative ? [safe(representative.vorname), safe(representative.name)].filter(Boolean).join(" ") : "";
+        values.vertreter_ort_datum = representative ? [values.unterschrift_ort, values.unterschrift_datum].filter(Boolean).join(", ") : "";
+        if (kind === "nebenmitglied") {
+          const { data: mainMember, error } = await auth.admin.from("mitglied").select("vorname,name,mitgliedsnummer,hauptmitglied_id")
+            .eq("id", member.hauptmitglied_id).maybeSingle();
+          if (error || !mainMember || mainMember.hauptmitglied_id !== null) throw new Error("Das zugehörige Hauptmitglied fehlt.");
+          const mainName = [safe(mainMember.vorname), safe(mainMember.name)].filter(Boolean).join(" ");
+          values.bezugsmitglied = [mainName, mainMember.mitgliedsnummer ? `Mgl.-Nr. ${mainMember.mitgliedsnummer}` : ""].filter(Boolean).join(", ");
+        }
+      }
       if (usesPersistentMembershipSignatures(action, template.fieldSpecVersion)) {
         const persistent = await loadPersistentMembershipSignatures(auth, sourceKommunikationsvorgangId, memberId);
         sourceRevision = persistent.revision;
         const { data: existing, error: existingError } = await auth.admin.from("dokument").select("id").eq("source_kommunikationsvorgang_id", sourceKommunikationsvorgangId).eq("source_revision", sourceRevision).is("archiviert_at", null).maybeSingle();
         if (existingError) throw existingError;
         if (existing) return json(200, { success: true, document_id: existing.id, message: "Vorhandenes finales Dokument wurde wiederverwendet." });
+        if (isV6 && (persistent.hasSecondary || persistent.hasRepresentative !== minor)) throw new Error("Die eingefrorenen Positionen passen nicht zum Mitgliedsantrag v6.");
         if (persistent.hasRepresentative) { values.zweite_partei_bezeichnung = "Gesetzliche Vertretung minderjähriger Antragsteller/in"; values.zweite_partei_name = persistent.secondPersonSnapshot; values.unterschrift_zweite_partei_bezeichnung = "Unterschrift gesetzliche Vertretung"; }
         if (persistent.hasSecondary) { values.zweite_partei_bezeichnung = "Nebenmitglied"; values.zweite_partei_name = persistent.secondPersonSnapshot; values.unterschrift_zweite_partei_bezeichnung = "Unterschrift Nebenmitglied"; }
         values.vereinsunterzeichner_1 = persistent.board1Snapshot; values.vereinsunterzeichner_2 = persistent.board2Snapshot;
@@ -414,33 +503,42 @@ Deno.serve(async (req) => {
       const draft = process.entwurf_daten as Record<string, unknown>;
       const applicationProcessId = Number(draft.mitgliedsantrag_kommunikationsvorgang_id);
       if (!Number.isSafeInteger(applicationProcessId) || applicationProcessId <= 0) throw new Error("Der ursprüngliche Mitgliedsantrag ist für die Aufnahmebestätigung nicht eindeutig hinterlegt.");
-      if (member.aufnahme_status !== "aufgenommen" || member.aktiv !== true || !safe(member.mitglied_seit)) throw new Error("Die Aufnahmebestätigung ist erst nach der erfolgreichen Mitgliedsaufnahme möglich.");
-      const membershipNo = membershipNumber(member, true, "das aufgenommene Mitglied");
+      const { data: review, error: reviewError } = await auth.admin.from("mitgliedsaufnahme_vorstandsbearbeitung")
+        .select("entscheidung").eq("id", Number(draft.mitgliedsaufnahme_vorstandsbearbeitung_id))
+        .eq("kommunikationsvorgang_id", applicationProcessId).maybeSingle();
+      if (reviewError || !review || !["angenommen", "abgelehnt"].includes(safe(review.entscheidung))
+          || (draft.entscheidung && draft.entscheidung !== review.entscheidung)) {
+        throw new Error("Die persistierte Aufnahmeentscheidung gehört nicht zum Dokumentvorgang.");
+      }
+      const rejected = review.entscheidung === "abgelehnt";
+      const admittedOn = safe(draft.aufnahme_am) || safe(member.mitglied_seit);
+      if (!rejected && !admittedOn) throw new Error("Die Aufnahmebestätigung benötigt ein Aufnahmedatum.");
+      const membershipNo = rejected ? null : membershipNumber(member, true, "das aufgenommene Mitglied");
       const { data: reservation, error: reservationError } = await auth.admin.from("fachnummer_reservierung").select("nummer,art,quelle_art,quelle_id").eq("quelle_art", "kommunikationsvorgang").eq("quelle_id", applicationProcessId).eq("art", "mitgliedsantrag").maybeSingle();
       if (reservationError || !reservation || Number(reservation.quelle_id) !== applicationProcessId || !Number.isSafeInteger(Number(reservation.nummer)) || Number(reservation.nummer) < 10000 || Number(reservation.nummer) > 19999) throw new Error("Für die Aufnahmebestätigung fehlt die gültige reservierte Antragsnummer des Mitgliedsantrags.");
       fachnummer = Number(reservation.nummer);
-      const issuedOn = formatDate(new Date().toISOString());
+      const issuedOn = formatDate(safe(draft.entschieden_am) || new Date().toISOString());
       const boardFooter = await loadImpressumBoardFooter(auth);
       const values: Record<string, string> = {
         absender_name: formatLetterheadName(configurationSnapshot!.vereinName),
         absender_anschrift: [configurationSnapshot!.strasse, [configurationSnapshot!.plz, configurationSnapshot!.ort].filter(Boolean).join(" ")].filter(Boolean).join("\n"),
         empfaenger_block: [safe(member.vorname), safe(member.name), safe(member.adresse), [safe(member.plz), safe(member.ort)].filter(Boolean).join(" ")].filter(Boolean).join("\n"),
         datum: [configurationSnapshot!.dokumentOrt, issuedOn].filter(Boolean).join(", den "),
-        betreff: "Aufnahmebestätigung",
+        betreff: rejected ? "Entscheidung zu Ihrem Mitgliedsantrag" : "Aufnahmebestätigung",
         antragsnummer: `Antrags-Nr.: ${Number(reservation.nummer)}`,
-        mitgliedsnummer: `Mgl.-Nr.: ${membershipNo}`,
+        mitgliedsnummer: rejected ? "" : `Mgl.-Nr.: ${membershipNo}`,
         mitglied_vorname: `Vorname: ${safe(member.vorname)}`,
         mitglied_name: `Name: ${safe(member.name)}`,
-        mitglied_seit: `Aufgenommen am: ${formatDate(member.mitglied_seit)}`,
+        mitglied_seit: rejected ? "" : `Aufgenommen am: ${formatDate(admittedOn)}`,
         anrede: `Sehr geehrte/r ${[safe(member.vorname), safe(member.name)].filter(Boolean).join(" ")},`,
-        brieftext: `wir freuen uns, Ihnen Ihre Aufnahme in den ${configurationSnapshot!.vereinName} zu bestätigen.`,
+        brieftext: rejected ? "der Vorstand hat Ihren Antrag auf Mitgliedschaft abgelehnt." : `wir freuen uns, Ihnen Ihre Aufnahme in den ${configurationSnapshot!.vereinName} zu bestätigen.`,
         abschluss: "Mit freundlichen Grüßen\nDer Vorstand",
         fusszeile_verein: [configurationSnapshot!.vereinName, configurationSnapshot!.strasse, [configurationSnapshot!.plz, configurationSnapshot!.ort].filter(Boolean).join(" "), configurationSnapshot!.registerangabe, configurationSnapshot!.standardEmail].filter(Boolean).join("\n"),
         fusszeile_bank: [configurationSnapshot!.kontoinhaber, configurationSnapshot!.bankname, `IBAN: ${configurationSnapshot!.iban}`, `BIC: ${configurationSnapshot!.bic}`].filter(Boolean).join("\n"),
         fusszeile_vorstand: boardFooter,
       };
       const template = await loadPublishedPdfTemplate(auth, admissionConfirmationTemplate);
-      pdf = await drawPdfTemplate(template.pdfBytes, template.fields, values, {}, "none"); title = "Aufnahmebestätigung"; owner = { kind: "mitglied", id: memberId };
+      pdf = await drawPdfTemplate(template.pdfBytes, template.fields, values, {}, "none"); title = rejected ? "Ablehnungsmitteilung" : "Aufnahmebestätigung"; owner = { kind: "mitglied", id: memberId };
     } else if (type === "parzellenprotokoll") {
       const parcelId = Number(body.parcel_id); const protocolId = Number(body.protocol_id); const board2Id = Number(body.board2_id);
       if (![parcelId, protocolId, board2Id].every((value) => Number.isSafeInteger(value) && value > 0)) return json(400, { message: "Parzelle, Protokollentwurf und zweiter Vorstand sind erforderlich." });
@@ -493,12 +591,15 @@ Deno.serve(async (req) => {
       const values: Record<string, string> = { verein_name: safe(configurationSnapshot!.vereinName), vereinsregister: registerNumber(configurationSnapshot!.registerangabe), vereinsangaben_fusszeile: clubFooter, vorstand_fusszeile: "", paechter_name: fullName(member), mitgliedsnummer: primaryMembershipNumber, paechter_geburtsdatum: formatDate(member.geburtsdatum), paechter_anschrift: address(member), paechter_kontakt: contact(member), zweite_partei_bezeichnung: party2 ? (representative ? "Gesetzliche/r Vertreter/in" : "Mitpächter/in") : "", zweite_partei_name: fullName(party2), zweite_partei_mitgliedsnummer: secondPartyMembershipNumber, zweite_partei_geburtsdatum: formatDate(party2?.geburtsdatum), zweite_partei_anschrift: address(party2), zweite_partei_kontakt: contact(party2), parzelle_nr: safe(parcel.garten_nr) || "nicht verfügbar", lage_anlage: safe(parcel.Anlage), flaeche_qm: String(area).replace(".", ","), vertragsbeginn: formatDate(startDate), uebergabe_datum: isLocalIsoDate(body.handover_date) ? formatDate(body.handover_date) : formatDate(startDate), probephase_bis: formatDate(probephaseBis), pachtzins_jahr: money(annual), pacht_pro_qm: `${new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate)} €/m²`, faelligkeit: formatDate(season.pacht_faellig_am), altvertrag_hinweis: previousNotice, vereinsunterlagen_nachweis: safe(body.club_documents_snapshot), weitere_vereinbarungen: safe(body.additional_agreements), ort_datum: [configurationSnapshot!.dokumentOrt, formatDate(new Date().toISOString())].filter(Boolean).join(", "), paechter_druckname: fullName(member), vereins_unterzeichner: safe(body.club_signatory) };
       values.vertragsnummer = fachnummer ? `Vertrags-Nr. ${fachnummer}` : "";
       const template = await loadPublishedPdfTemplate(auth, leaseTemplate);
-      if (action === "finalize" && [leaseFieldSpecV4, leaseFieldSpecV5, leaseFieldSpecV6, leaseFieldSpecV7, leaseFieldSpecV8, leaseFieldSpecV9].includes(template.fieldSpecVersion)) {
+      if ([leaseFieldSpecV10, leaseFieldSpecV11].includes(template.fieldSpecVersion)) Object.assign(values, buildLeaseV10Fields({ area, rate, annual, hasSecondParty: Boolean(party2), isRepresentative: Boolean(representative), primaryAddress: address(member), secondaryAddress: address(party2) }));
+      if (action === "preview" && template.fieldSpecVersion === leaseFieldSpecV11) Object.assign(values, await leaseFrozenEvidence(auth, sourceKommunikationsvorgangId, memberId, parcelId, null, false));
+      if (action === "finalize" && [leaseFieldSpecV4, leaseFieldSpecV5, leaseFieldSpecV6, leaseFieldSpecV7, leaseFieldSpecV8, leaseFieldSpecV9, leaseFieldSpecV10, leaseFieldSpecV11].includes(template.fieldSpecVersion)) {
         if (!Number.isSafeInteger(sourceKommunikationsvorgangId) || sourceKommunikationsvorgangId <= 0) return errorResponse(400, "BAD_REQUEST", "Kommunikationsvorgang ist für die Pachtvertrag-Finalisierung erforderlich.", requestId);
         const persistent = await loadPersistentLeaseV4Signatures(auth, sourceKommunikationsvorgangId, memberId, parcelId); sourceRevision = persistent.revision;
         const { data: existing, error: existingError } = await auth.admin.from("dokument").select("id").eq("source_kommunikationsvorgang_id", sourceKommunikationsvorgangId).eq("source_revision", sourceRevision).is("archiviert_at", null).maybeSingle();
         if (existingError) throw existingError; if (existing) return json(200, { success: true, document_id: existing.id, message: "Vorhandenes finales Dokument wurde wiederverwendet." });
         assertLeaseSignaturePartyMatch(persistent.hasSecondParty, Boolean(party2));
+        if (template.fieldSpecVersion === leaseFieldSpecV11) Object.assign(values, await leaseFrozenEvidence(auth, sourceKommunikationsvorgangId, memberId, parcelId, persistent.revision, true));
         values.vereinsunterzeichner_1 = persistent.board1Snapshot; values.vereinsunterzeichner_2 = persistent.board2Snapshot;
         values.vorstand_fusszeile = [persistent.board1Snapshot, persistent.board2Snapshot].filter(Boolean).join("\n");
         pdf = await drawPdfTemplate(template.pdfBytes, template.fields, values, persistent.signatures, party2 ? (representative ? "representative" : "secondary") : "none");
@@ -509,14 +610,16 @@ Deno.serve(async (req) => {
       title = `Pachtvertrag${fachnummer ? ` · Vertrags-Nr. ${fachnummer}` : ""} (${action === "finalize" ? "Signiert" : "Unsigniert"})`; owner = { kind: "parzelle", id: parcelId };
     } else if (type === "wartungsvertrag_verlaengerung") {
       const { data: process, error: processError } = await auth.admin.from("kommunikationsvorgang").select("id,status,vorgangstyp,dokumenttyp,mitglied_id,wartungsvertrag_id,revision,entwurf_daten,final_dokument_id").eq("id", sourceKommunikationsvorgangId).maybeSingle();
-      if (processError || !process || process.vorgangstyp !== "dokument_erzeugung" || process.dokumenttyp !== "wartungsvertrag_verlaengerung" || !["vorbereitet", "erledigt"].includes(process.status) || Number(process.mitglied_id) !== memberId) throw new Error("Die Verlängerungsmitteilung ist nicht erzeugungsbereit.");
+      if (processError) throw processError;
+      if (!process || process.vorgangstyp !== "dokument_erzeugung" || process.dokumenttyp !== "wartungsvertrag_verlaengerung" || Number(process.mitglied_id) !== memberId) return errorResponse(403, "FORBIDDEN", "Die Verlängerungsmitteilung ist für diesen Mitgliedsbezug nicht freigegeben.", requestId);
+      if (!["vorbereitet", "erledigt"].includes(process.status)) return errorResponse(409, "CONFLICT", "Die Verlängerungsmitteilung ist nicht erzeugungsbereit.", requestId);
       sourceRevision = Number(process.revision);
       const { data: existing, error: existingError } = await auth.admin.from("dokument").select("id").eq("source_kommunikationsvorgang_id", sourceKommunikationsvorgangId).eq("source_revision", sourceRevision).is("archiviert_at", null).maybeSingle();
       if (existingError) throw existingError;
       if (existing) { const { error: completeError } = await auth.admin.rpc("complete_wartungsvertrag_verlaengerungsmitteilung", { p_kommunikationsvorgang_id: sourceKommunikationsvorgangId, p_dokument_id: existing.id }); if (completeError) throw completeError; return json(200, { success: true, document_id: existing.id, message: "Vorhandene Verlängerungsmitteilung wurde wiederverwendet." }); }
       if (process.status === "erledigt") throw new Error("Der abgeschlossenen Verlängerungsmitteilung fehlt ihr Finaldokument.");
       const draft = process.entwurf_daten as Record<string, unknown>;
-      if (Number(draft.member_id) !== memberId || !safe(draft.template_key) || !safe(draft.template_version)) throw new Error("Der unveränderliche Verlängerungssnapshot ist unvollständig.");
+      if (Number(draft.mitglied_id) !== memberId || safe(draft.template_key) !== maintenanceExtensionTemplate.templateKey || !["v1", "v3"].includes(safe(draft.template_version))) throw new Error("Der unveränderliche Verlängerungssnapshot ist unvollständig.");
       const membershipNumber = Number(member.mitgliedsnummer);
       if (!Number.isSafeInteger(membershipNumber) || membershipNumber <= 0) throw new Error("Für die Wartungsvertragsverlängerung fehlt eine gültige Mitgliedsnummer.");
       fachnummer = await loadMaintenanceContractNumber(auth, Number(process.wartungsvertrag_id));
@@ -524,7 +627,7 @@ Deno.serve(async (req) => {
       const { data: occupation } = await auth.admin.from("parzellen_belegung").select("parzelle_id").eq("mitglied_id", memberId).lte("von_datum", safe(draft.gueltig_ab)).or(`bis_datum.is.null,bis_datum.gte.${safe(draft.gueltig_ab)}`).order("von_datum", { ascending: false }).limit(1).maybeSingle();
       const { data: parcel } = occupation?.parzelle_id ? await auth.admin.from("parzelle").select("garten_nr").eq("id", occupation.parzelle_id).maybeSingle() : { data: null };
       const values: Record<string, string> = { vertragsnummer: `Wartungsvertrag Nr. ${fachnummer}`, saisonjahr: safe(draft.gueltig_ab).slice(0, 4), mitglied_name: safe(draft.mitglied_name), mitgliedsnummer: String(membershipNumber), parzelle_nummer: safe(parcel?.garten_nr) || "-", wartungsvertrag_titel: safe(draft.wartungsvertrag_titel), wartungsvertrag_beschreibung: safe(draft.wartungsvertrag_beschreibung), arbeitsstundenwirkung: safe(draft.arbeitsstundenwirkung), wartungsvertrag_bemerkung: safe(draft.bemerkung), verlaengerungsentscheidung_datum: formatDate(safe(draft.vorstandsbeschlussdatum)), verlaengerungsmitteilung_erstellt_am: formatDate(new Date().toISOString()) };
-      const template = await loadPublishedPdfTemplate(auth, maintenanceExtensionTemplate);
+      const template = await loadPublishedPdfTemplate(auth, maintenanceExtensionTemplate, safe(draft.template_version));
       pdf = await drawPdfTemplate(template.pdfBytes, template.fields, values, {}, "none"); title = `Wartungsvertragsverlängerung · Wartungsvertrag Nr. ${fachnummer}`; owner = { kind: "mitglied", id: memberId };
     } else if (type === "wartungsvertrag") {
       const draft = maintenancePersistent?.draft ?? maintenancePreview?.draft;

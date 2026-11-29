@@ -68,7 +68,7 @@ test("positive admission creates one retryable confirmation process without chan
   assert.match(sql, /'dokument_erzeugung','aufnahmebestaetigung','vorbereitet'/);
   assert.match(sql, /create or replace function public\.complete_aufnahmebestaetigung/);
   assert.match(edge, /auth\.admin\.rpc\("complete_aufnahmebestaetigung"/);
-  assert.match(web, /Aufnahmebestätigung erneut erstellen/);
+  assert.match(web, /Entscheidungsdokument erneut erstellen/);
   assert.match(web, /ensureAdmissionConfirmationProcess/);
 });
 
@@ -99,7 +99,7 @@ test("admission confirmation renders only canonical application and membership n
   assert.match(branch, /from\("fachnummer_reservierung"\)[\s\S]*?eq\("quelle_art", "kommunikationsvorgang"\)[\s\S]*?eq\("quelle_id", applicationProcessId\)[\s\S]*?eq\("art", "mitgliedsantrag"\)/);
   assert.match(branch, /Antrags-Nr\.: \$\{Number\(reservation\.nummer\)\}/);
   assert.match(branch, /Mgl\.-Nr\.: \$\{membershipNo\}/);
-  assert.match(branch, /mitglied_seit: `Aufgenommen am: \$\{formatDate\(member\.mitglied_seit\)\}`/);
+  assert.match(branch, /mitglied_seit: rejected \? "" : `Aufgenommen am: \$\{formatDate\(admittedOn\)\}`/);
   assert.match(branch, /empfaenger_block:/);
   assert.match(branch, /absender_name: formatLetterheadName\(configurationSnapshot!\.vereinName\)/);
   assert.match(branch, /fusszeile_verein:/);
@@ -139,6 +139,6 @@ test("admission UI retries only the document generation and skips an already com
   assert.match(retry, /process\.status === "erledigt"/);
   assert.match(retry, /type: "aufnahmebestaetigung"/);
   assert.doesNotMatch(retry, /decideMembershipBoardReview/);
-  assert.match(web, /aufnahmebestaetigung_status !== "erledigt"[\s\S]*?Aufnahmebestätigung erneut erstellen/);
-  assert.match(web, /aufnahmebestaetigung_status === "erledigt" \? "Aufnahmebestätigung erstellt\./);
+  assert.match(web, /aufnahmebestaetigung_status !== "erledigt"[\s\S]*?Entscheidungsdokument erneut erstellen/);
+  assert.match(web, /aufnahmebestaetigung_status === "erledigt" \? "Entscheidungsdokument erstellt\./);
 });

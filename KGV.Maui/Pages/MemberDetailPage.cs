@@ -555,10 +555,9 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
         var canCreateMitglied = PermissionChecks.CanCreateMitglied(_userContextState.CurrentUserContext);
         var canCreateMemberApplication = !_isCreateMode
             && member?.Id is > 0
-            && member.IstHauptmitglied
             && canCreateMitglied
             && !_mitgliedsantragPruefungFehlgeschlagen
-            && !_hasSignedMitgliedsantrag
+            && (!_hasSignedMitgliedsantrag || _memberRecord?.AufnahmeStatus == "abgelehnt")
             && _activeMembershipApplicationContract is null;
 
         var activeStatus = _activeMembershipApplicationContract?.Status;
@@ -826,25 +825,31 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
             ? null
             : await _supabaseService.GetNebenmitgliedByHauptmitgliedIdAsync(mitgliedId);
         var nebenmitgliedEinbeziehen = initialRequest?.NebenmitgliedEinbeziehen ?? false;
-        if (!gesetzlicherVertreterAufloesung.IstMinderjaehrig && nebenmitglied != null && initialRequest == null)
+        var antragsart = initialRequest?.Antragsart;
+        if (member.HauptmitgliedId is not null)
+            antragsart = "nebenmitglied";
+        else if (initialRequest is null)
         {
-            nebenmitgliedEinbeziehen = await DisplayAlertAsync(
-                "Nebenmitglied",
-                $"Für {member.Vorname} {member.Name} ist {nebenmitglied.Vorname} {nebenmitglied.Name} als Nebenmitglied hinterlegt. Soll es den Mitgliedsantrag als zweite private Partei mitunterzeichnen?",
-                "Ja",
-                "Nein");
+            var selection = await DisplayActionSheetAsync("Beantragte Mitgliedsart", "Abbrechen", null, "Aktive Mitgliedschaft", "Passive Mitgliedschaft");
+            antragsart = selection switch { "Aktive Mitgliedschaft" => "aktiv", "Passive Mitgliedschaft" => "passiv", _ => null };
+            if (antragsart is null)
+                return null;
         }
         var vertreterMitglieder = gesetzlicherVertreterAufloesung.IstMinderjaehrig
             ? await _supabaseService.GetMitgliederAsync()
             : new List<MitgliedRecord>();
 
-        var dialogPage = new MitgliedsantragDialogPage(member, vorschlag, gesetzlicherVertreterAufloesung, vertreterMitglieder, initialRequest, hasPreparedUnsavedChanges);
+        var dialogPage = new MitgliedsantragDialogPage(member, vorschlag, gesetzlicherVertreterAufloesung, vertreterMitglieder, initialRequest, hasPreparedUnsavedChanges, singleApplicant: antragsart is not null);
         await Navigation.PushModalAsync(new NavigationPage(dialogPage));
         var request = await dialogPage.WaitForResultAsync();
-        if (request != null && !gesetzlicherVertreterAufloesung.IstMinderjaehrig)
+        if (request is not null)
         {
-            request.NebenmitgliedEinbeziehen = nebenmitgliedEinbeziehen;
-            request.NebenmitgliedId = nebenmitgliedEinbeziehen ? nebenmitglied?.Id : null;
+            request.Antragsart = antragsart;
+            if (!gesetzlicherVertreterAufloesung.IstMinderjaehrig && antragsart is null)
+            {
+                request.NebenmitgliedEinbeziehen = nebenmitgliedEinbeziehen;
+                request.NebenmitgliedId = nebenmitgliedEinbeziehen ? nebenmitglied?.Id : null;
+            }
         }
         return request;
     }
@@ -897,6 +902,7 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
             {
                 contract = await _preparedContractRepository.UpdateDraftAsync(contract.Id, contract.Revision, serialized);
             }
+            request.KommunikationsvorgangId = contract!.Id;
             var pdf = await _contractGenerationClient.PreviewMembershipApplicationAsync(request, decimal.Round(saison.Aufnahmegebuehr.Value, 2, MidpointRounding.AwayFromZero));
             var decision = await ShowMitgliedsantragPreviewAsync(new DokumentUploadRequest { MitgliedId = mitgliedId, Titel = "Mitgliedsantrag – Vorschau", FileName = "Mitgliedsantrag_Vorschau.pdf", MimeType = "application/pdf", FileContent = pdf }, persistForSignature: false, preparedActionLabel: contract is null ? "Zur Signatur vorbereiten" : "Änderungen speichern");
             if (decision == MitgliedsantragPreviewDecision.BackToEditor) { initial = request; continue; }

@@ -42,7 +42,8 @@ public sealed class MitgliedsantragDialogPage : ContentPage
         GesetzlicherVertreterAufloesung? gesetzlicherVertreterAufloesung,
         IReadOnlyCollection<MitgliedRecord>? vertreterMitglieder,
         MitgliedsantragDokumentRequest? initialRequest = null,
-        Func<MitgliedsantragDokumentRequest?, bool>? hasPreparedUnsavedChanges = null)
+        Func<MitgliedsantragDokumentRequest?, bool>? hasPreparedUnsavedChanges = null,
+        bool singleApplicant = false)
     {
         _member = member ?? throw new ArgumentNullException(nameof(member));
         _vorschlag = vorschlag ?? throw new ArgumentNullException(nameof(vorschlag));
@@ -126,7 +127,9 @@ public sealed class MitgliedsantragDialogPage : ContentPage
             {
                 new Label
                 {
-                    Text = "Wenn diese Person noch kein Mitglied ist, wird sie beim finalen Speichern als Nebenmitglied angelegt und anschließend als gesetzlicher Vertreter verknüpft.",
+                    Text = singleApplicant
+                        ? "Die manuell erfasste Vertretung wird für diesen Antrag dokumentiert."
+                        : "Wenn diese Person noch kein Mitglied ist, wird sie beim finalen Speichern als Nebenmitglied angelegt und anschließend als gesetzlicher Vertreter verknüpft.",
                     TextColor = Colors.Gray,
                     LineBreakMode = LineBreakMode.WordWrap
                 },

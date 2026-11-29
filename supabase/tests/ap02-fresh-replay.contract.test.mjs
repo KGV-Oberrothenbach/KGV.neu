@@ -177,7 +177,8 @@ test('local Supabase CI commands use the repository-pinned NPX CLI', async () =>
   assert.doesNotMatch(workflow, /supabase\/setup-cli@/);
   assert.doesNotMatch(workflow, /run:\s+supabase\s/m);
   assert.match(workflow, /npx --yes supabase@2\.121\.0 start/);
-  assert.match(workflow, /npx --yes supabase@2\.121\.0 db reset --local/);
+  assert.match(workflow, /restore_migrations\s+npx --yes supabase@2\.121\.0 migration up --local/);
+  assert.match(workflow, /supabase@2\.121\.0 start[\s\S]*?storage\/v1\/object[\s\S]*?supabase@2\.121\.0 migration up --local/);
   assert.match(workflow, /npx --yes supabase@2\.121\.0 stop --no-backup/);
 });
 

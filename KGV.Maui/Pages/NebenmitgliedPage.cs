@@ -41,6 +41,7 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
     private readonly CheckBox _geburtsdatumCheckBox;
     private readonly DatePicker _geburtsdatumPicker;
     private readonly DatePicker _mitgliedSeitPicker;
+    private readonly Label _mitgliedSeitLabel;
     private readonly Switch _whatsappSwitch;
     private readonly Button _newButton;
     private readonly Button _saveButton;
@@ -71,6 +72,7 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
         _geburtsdatumPicker = new DatePicker { IsVisible = false, MaximumDate = DateTime.Today };
         _geburtsdatumCheckBox.CheckedChanged += (_, args) => _geburtsdatumPicker.IsVisible = args.Value;
         _mitgliedSeitPicker = new DatePicker { MaximumDate = DateTime.Today };
+        _mitgliedSeitLabel = new Label { Text = "Beginn" };
         _whatsappSwitch = new Switch();
 
         _createSection = new VerticalStackLayout
@@ -139,7 +141,7 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
                         }
                     },
                     _geburtsdatumPicker,
-                    new Label { Text = "Beginn" },
+                    _mitgliedSeitLabel,
                     _mitgliedSeitPicker,
                     new HorizontalStackLayout
                     {
@@ -244,7 +246,8 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
             _saveButton.Text = "Speichern";
 
             _nameLabel.Text = $"{rec.Vorname} {rec.Name}".Trim();
-            _hintLabel.Text = "Kontakt/Adresse des bestehenden Nebenmitglieds.";
+            _hintLabel.Text = rec.AufnahmeStatus == "aufgenommen" ? "Kontakt/Adresse des bestehenden Nebenmitglieds." : "Aufnahmeantrag: eigenen Mitgliedsantrag in den Stammdaten des Nebenmitglieds erstellen. Das Aufnahmedatum setzt der Vorstand.";
+            _mitgliedSeitLabel.IsVisible = _mitgliedSeitPicker.IsVisible = rec.AufnahmeStatus == "aufgenommen";
 
             _telefonEntry.Text = rec.Telefon ?? string.Empty;
             _handyEntry.Text = rec.Handy ?? string.Empty;
@@ -285,7 +288,7 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
         var ort = (_ortEntry.Text ?? string.Empty).Trim();
         var email = (_emailEntry.Text ?? string.Empty).Trim();
         DateTime? geburtsdatum = _geburtsdatumCheckBox.IsChecked ? _geburtsdatumPicker.Date : null;
-        var mitgliedSeit = _mitgliedSeitPicker.Date;
+        DateTime? mitgliedSeit = _neben.AufnahmeStatus == "aufgenommen" ? _mitgliedSeitPicker.Date : _neben.MitgliedSeit;
         var whatsappEinwilligung = _whatsappSwitch.IsToggled;
 
         var error = Validate(adresse, plz, ort, telefon, handy, email, mitgliedSeit, geburtsdatum);
@@ -323,9 +326,10 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
         _createSection.IsVisible = true;
         _newButton.IsVisible = false;
         _saveButton.IsEnabled = true;
-        _saveButton.Text = "Nebenmitglied anlegen";
+        _saveButton.Text = "Nebenmitglied als Antragsteller anlegen";
+        _mitgliedSeitLabel.IsVisible = _mitgliedSeitPicker.IsVisible = false;
         _nameLabel.Text = $"Nebenmitglied für {BuildMemberDisplayName(hauptmitglied)}";
-        _hintLabel.Text = "Nach erfolgreicher Hauptmitglied-Neuanlage kann direkt ein Nebenmitglied angelegt werden. Die Adresse des Hauptmitglieds kann dabei als Vorbelegung übernommen werden.";
+        _hintLabel.Text = "Das Nebenmitglied wird als Antragsteller angelegt. Das Aufnahmedatum setzt der Vorstand. Die Adresse des Hauptmitglieds kann übernommen werden.";
         _vornameEntry.Text = string.Empty;
         _nachnameEntry.Text = hauptmitglied.Name ?? string.Empty;
         _adresseUebernehmenCheckBox.IsChecked = true;
@@ -364,7 +368,7 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
         var plz = (_plzEntry.Text ?? string.Empty).Trim();
         var ort = (_ortEntry.Text ?? string.Empty).Trim();
         var email = (_emailEntry.Text ?? string.Empty).Trim();
-        var error = Validate(adresse, plz, ort, telefon, handy, email, _mitgliedSeitPicker.Date, _geburtsdatumCheckBox.IsChecked ? (DateTime?)_geburtsdatumPicker.Date : null);
+        var error = Validate(adresse, plz, ort, telefon, handy, email, null, _geburtsdatumCheckBox.IsChecked ? (DateTime?)_geburtsdatumPicker.Date : null);
         if (!string.IsNullOrEmpty(error))
         {
             await DisplayAlertAsync("Ungültige Eingabe", error, "OK");
@@ -387,7 +391,8 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
                 Ort = ort,
                 Email = EmptyToNull(email),
                 Geburtsdatum = _geburtsdatumCheckBox.IsChecked ? _geburtsdatumPicker.Date : null,
-                MitgliedSeit = _mitgliedSeitPicker.Date,
+                MitgliedSeit = null,
+                AlsAntragsteller = true,
                 WhatsappEinwilligung = _whatsappSwitch.IsToggled
             });
 
@@ -400,7 +405,7 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
             _isCreateMode = false;
             _neben = created;
             _state.CurrentNebenMitgliedId = created.Id;
-            await DisplayAlertAsync("OK", "Nebenmitglied angelegt.", "OK");
+            await DisplayAlertAsync("OK", "Nebenmitglied als Antragsteller angelegt. Bitte eigenen Mitgliedsantrag erstellen.", "OK");
             await LoadAsync();
         }
         catch (Exception ex)

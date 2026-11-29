@@ -92,11 +92,18 @@ export function MembershipBoardReviewList({ session }: { session: BrowserSession
       return;
     }
 
-    if (result === "annehmen") await createAdmissionConfirmation(selected);
-    else {
-      setMessage("Der Mitgliedsantrag wurde abgelehnt.");
+    try {
+      const current = (await listMembershipBoardReviews(club, session)).find(item => item.bearbeitung_id === selected.bearbeitung_id);
+      if (current?.aufnahmebestaetigung_vorgang_id || (current && result === "annehmen")) {
+        await createAdmissionConfirmation(current);
+      } else {
+        setMessage("Die Entscheidung wurde gespeichert.");
+        await load();
+      }
+    } catch {
+      setMessage("Die Entscheidung wurde gespeichert. Der Dokumentstatus konnte nicht geladen werden.");
+    } finally {
       setBusy(false);
-      await load();
     }
   };
 
@@ -105,7 +112,7 @@ export function MembershipBoardReviewList({ session }: { session: BrowserSession
       setBusy(true);
       const process = await ensureAdmissionConfirmationProcess(club, session, review.bearbeitung_id);
       if (process.status === "erledigt") {
-        setMessage("Das Mitglied wurde aufgenommen; die Aufnahmebestätigung liegt bereits vor.");
+        setMessage("Die Entscheidung ist gespeichert. Das Entscheidungsdokument liegt vor.");
       } else {
         await generateContract(club, session, {
           action: "finalize",
@@ -115,10 +122,10 @@ export function MembershipBoardReviewList({ session }: { session: BrowserSession
           kommunikationsvorgang_id: process.id,
           source_revision: process.revision,
         });
-        setMessage("Das Mitglied wurde aufgenommen; die Aufnahmebestätigung wurde erstellt.");
+        setMessage("Die Entscheidung ist gespeichert und das Entscheidungsdokument wurde archiviert.");
       }
     } catch {
-      setMessage("Das Mitglied wurde aufgenommen. Die Aufnahmebestätigung steht noch aus und kann erneut erstellt werden.");
+      setMessage("Die Entscheidung ist gespeichert. Das Entscheidungsdokument konnte nicht erstellt werden.");
     } finally {
       setBusy(false);
       await load();
@@ -147,11 +154,11 @@ export function MembershipBoardReviewList({ session }: { session: BrowserSession
           <button onClick={() => void vote("ja")} disabled={busy}>Zustimmen</button><button className="secondary-action" onClick={() => void vote("nein")} disabled={busy}>Ablehnen</button>
           {canDecide && <><button onClick={() => void decide("annehmen")} disabled={busy}>Aufnahme bestätigen</button><button className="secondary-action" onClick={() => void decide("ablehnen")} disabled={busy}>Antrag ablehnen</button></>}
         </div>}
-        {selected.entscheidung === "angenommen" && <div className="editor-actions">
-          <p>{selected.aufnahmebestaetigung_status === "erledigt" ? "Aufnahmebestätigung erstellt." : "Das Mitglied wurde aufgenommen. Die Aufnahmebestätigung steht noch aus."}</p>
-          {selected.aufnahmebestaetigung_status !== "erledigt" && canDecide && <button onClick={() => void createAdmissionConfirmation(selected)} disabled={busy}>Aufnahmebestätigung erneut erstellen</button>}
+        {(selected.entscheidung === "angenommen" || selected.aufnahmebestaetigung_vorgang_id) && <div className="editor-actions">
+          <p>{selected.aufnahmebestaetigung_status === "erledigt" ? "Entscheidungsdokument erstellt." : "Das Entscheidungsdokument steht noch aus."}</p>
+          {selected.aufnahmebestaetigung_status !== "erledigt" && canDecide && <button onClick={() => void createAdmissionConfirmation(selected)} disabled={busy}>Entscheidungsdokument erneut erstellen</button>}
         </div>}
-        {selected.aufnahmebestaetigung_vorgang_id && <ContractDispatchPanel club={club} session={session} communicationId={selected.aufnahmebestaetigung_vorgang_id} contractType="Aufnahmebestätigung" completed={selected.aufnahmebestaetigung_status === "erledigt"} />}
+        {selected.aufnahmebestaetigung_vorgang_id && <ContractDispatchPanel club={club} session={session} communicationId={selected.aufnahmebestaetigung_vorgang_id} contractType={selected.entscheidung === "abgelehnt" ? "Ablehnungsmitteilung" : "Aufnahmebestätigung"} completed={selected.aufnahmebestaetigung_status === "erledigt"} />}
       </aside>}
     </div>
   </section>;

@@ -10,6 +10,33 @@ const required = (key: string) => { const value = Deno.env.get(key); if (!value)
 const createAdminClient = (url: string) => createClient(url, required("SUPABASE_SERVICE_ROLE_KEY"));
 const address = (value: string) => /^[^\s@,;<>"\\]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z0-9-]+$/.test(value);
 const demoHost = "ymxhszxfutjnljiuciyj.supabase.co";
+// Log only fixed diagnostic codes, never provider messages, addresses or credentials.
+function dispatchFailureCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  switch (message) {
+    case "Drive token failed": return "DRIVE_TOKEN_FAILED";
+    case "Drive download failed": return "DRIVE_DOWNLOAD_FAILED";
+    case "Storage download failed": return "STORAGE_DOWNLOAD_FAILED";
+    case "Snapshot hash mismatch": return "SNAPSHOT_HASH_MISMATCH";
+    case "Invalid PDF": return "INVALID_PDF";
+    case "Snapshot incomplete": return "SNAPSHOT_INCOMPLETE";
+    case "Invalid recipient": return "INVALID_RECIPIENT";
+    case "Invalid snapshot bucket": return "INVALID_SNAPSHOT_BUCKET";
+    case "Reservation denied": return "RESERVATION_DENIED";
+    case "SMTP result uncertain": return "SMTP_RESULT_UNCERTAIN";
+    case "Attempt persistence failed": return "ATTEMPT_PERSISTENCE_FAILED";
+    case "Recipient persistence failed": return "RECIPIENT_PERSISTENCE_FAILED";
+    case "Reservation confirmation failed": return "RESERVATION_CONFIRMATION_FAILED";
+    case "Unconfirmed recipients": return "UNCONFIRMED_RECIPIENTS";
+    case "Dispatch persistence failed": return "DISPATCH_PERSISTENCE_FAILED";
+    case "Missing GOOGLE_DRIVE_CLIENT_ID": case "Missing GOOGLE_DRIVE_CLIENT_SECRET": case "Missing GOOGLE_DRIVE_REFRESH_TOKEN": return "DRIVE_CONFIG_MISSING";
+    case "Missing SMTP_HOST": return "SMTP_HOST_MISSING";
+    case "Missing SMTP_USER": return "SMTP_USER_MISSING";
+    case "Missing SMTP_PASSWORD": return "SMTP_PASSWORD_MISSING";
+    case "Invalid SMTP_PORT": return "SMTP_PORT_INVALID";
+    default: return "UNCLASSIFIED";
+  }
+}
 async function verifyBytes(bytes: Uint8Array, expected: unknown) {
   if (bytes.length < 5 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") throw new Error("Invalid PDF");
   if (expected !== null && expected !== undefined && String(expected).trim() !== "") {
@@ -36,6 +63,7 @@ Deno.serve(async request => {
   let claimed = false;
   let reservedKey: string | null = null;
   let smtpStarted = false;
+  let stage = "REQUEST";
   try {
     const authorization = request.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) return json({ success: false, message: "Keine gültige Session." }, 401);
@@ -48,10 +76,12 @@ Deno.serve(async request => {
     if (identityError || !identity.user) return json({ success: false, message: "Keine gültige Session." }, 401);
     const test = String(Deno.env.get("SMTP_TEST_RECIPIENT") ?? "").trim();
     if ((new URL(url).hostname === demoHost && !test) || (test && !address(test))) return json({ success: false, message: "Sicherer Testempfänger fehlt." }, 503);
+    stage = "CLAIM";
     admin = createAdminClient(url);
     const { data: claim, error: claimError } = await caller.rpc("fr209_claim_contract_dispatch", { p_versandinstanz_id: dispatchId });
     if (claimError || !Array.isArray(claim) || claim.length !== 1 || String(claim[0].id) !== String(dispatchId)) return json({ success: false, message: "Versand nicht berechtigt oder nicht beanspruchbar." }, 403);
     claimed = true;
+    stage = "SNAPSHOT";
     const [{ data: dispatch, error: dispatchError }, { data: docs, error: docError }, { data: recipients, error: recipientError }] = await Promise.all([
       admin.from("versandinstanz").select("idempotenzschluessel").eq("id", dispatchId).single(),
       admin.from("versandinstanz_dokument_snapshot").select("*").eq("versandinstanz_id", dispatchId).eq("bindungsstatus", "digital_gebunden").order("sortierung"),
@@ -59,7 +89,9 @@ Deno.serve(async request => {
     ]);
     if (dispatchError || docError || recipientError || !dispatch || !docs?.length || !recipients?.length) throw new Error("Snapshot incomplete");
     if (recipients.some(r => !address(String(r.email_normalisiert ?? "")))) throw new Error("Invalid recipient");
+    stage = "DRIVE_TOKEN";
     const access = docs.some(d => d.drive_file_id_snapshot) ? await token() : "";
+    stage = "ATTACHMENTS";
     const attachments = await Promise.all(docs.map(async d => {
       let content: Uint8Array;
       if (d.drive_file_id_snapshot) content = await driveFile(access, d.drive_file_id_snapshot);
@@ -71,20 +103,33 @@ Deno.serve(async request => {
       await verifyBytes(content, d.sha256_snapshot);
       return { filename: d.dateiname_snapshot, content: Buffer.from(content), contentType: "application/pdf" };
     }));
-    const port = Number(required("SMTP_PORT")); const from = Deno.env.get("SMTP_FROM") ?? required("SMTP_USER");
+    stage = "SMTP_CONFIG";
+    // Match the existing invitation mail configuration, retaining legacy aliases.
+    const smtpHost = Deno.env.get("SMTP_HOST") || Deno.env.get("SMTP_Host");
+    const smtpUser = required("SMTP_USER");
+    const smtpPassword = Deno.env.get("SMTP_PASSWORD") || Deno.env.get("smtpPassword");
+    const port = Number(Deno.env.get("SMTP_PORT") || "465");
+    if (!smtpHost?.trim()) throw new Error("Missing SMTP_HOST");
+    if (!smtpUser.trim()) throw new Error("Missing SMTP_USER");
+    if (!smtpPassword) throw new Error("Missing SMTP_PASSWORD");
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid SMTP_PORT");
+    const from = Deno.env.get("SMTP_FROM") || Deno.env.get("SMTP_From") || smtpUser;
     const domain = (from.split("@").at(-1) ?? "kgv.local").replace(/[^A-Za-z0-9.-]/g, "") || "kgv.local";
-    const transport = nodemailer.createTransport({ host: required("SMTP_HOST"), port, secure: port === 465, auth: { user: required("SMTP_USER"), pass: required("smtpPassword") }, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 });
+    const transport = nodemailer.createTransport({ host: smtpHost, port, secure: port === 465, auth: { user: smtpUser, pass: smtpPassword }, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 });
     for (const recipient of recipients) {
       const original = String(recipient.email_normalisiert); const to = test || original;
       const messageId = "<" + dispatch.idempotenzschluessel + "." + recipient.id + "@" + domain + ">";
       // Durable authorization/idempotency fence. Failure is closed BEFORE SMTP.
+      stage = "RESERVATION";
       const { data: reserved, error: reserveError } = await admin.rpc("fr209_reserve_contract_mail", { p_dispatch: dispatchId, p_recipient: recipient.id, p_actor: identity.user.id });
       if (reserveError || reserved !== true) throw new Error("Reservation denied");
       reservedKey = `contract:${dispatchId}:${recipient.id}`;
       smtpStarted = true;
+      stage = "SMTP_SEND";
       const result = await transport.sendMail({ from, to: { name: "", address: to }, messageId, subject: (test ? "[DEMO TEST] " : "") + claim[0].betreff, text: claim[0].mailtext + (test ? "\n\nDEMO-Testversand; ursprünglich: " + original : ""), attachments });
       const ok = result.accepted.some(a => String(a).trim().toLowerCase() === to.toLowerCase()) && !result.rejected.some(a => String(a).trim().toLowerCase() === to.toLowerCase());
       if (!ok) throw new Error("SMTP result uncertain");
+      stage = "SMTP_PERSISTENCE";
       const { error: attemptError } = await admin.from("versandinstanz_versuch").insert({ versandinstanz_id: dispatchId, empfaenger_snapshot_id: recipient.id, status: "versendet", abgeschlossen_am: new Date().toISOString(), smtp_message_id: messageId });
       if (attemptError) throw new Error("Attempt persistence failed");
       const { data: updated, error: updateError } = await admin.from("versandinstanz_empfaenger_snapshot").update({ status: "versendet", versendet_am: new Date().toISOString(), letzter_fehler: null }).eq("id", recipient.id).eq("versandinstanz_id", dispatchId).select("id");
@@ -93,12 +138,14 @@ Deno.serve(async request => {
       if (confirmError || confirmed?.length !== 1) throw new Error("Reservation confirmation failed");
       reservedKey = null;
     }
+    stage = "DISPATCH_FINALIZE";
     const { count, error: countError } = await admin.from("versandinstanz_empfaenger_snapshot").select("id", { count: "exact", head: true }).eq("versandinstanz_id", dispatchId).eq("versand_erlaubt", true).neq("status", "versendet");
     if (countError || count !== 0) throw new Error("Unconfirmed recipients");
     const { data: finished, error: finishError } = await admin.from("versandinstanz").update({ status: "versendet", versendet_am: new Date().toISOString(), letzter_fehler: null }).eq("id", dispatchId).eq("status", "wird_versendet").select("id");
     if (finishError || finished?.length !== 1) throw new Error("Dispatch persistence failed");
     return json({ success: true, versandinstanz_id: dispatchId, fehlgeschlagen: 0 });
-  } catch {
+  } catch (error) {
+    console.error("[kgv-send-contract-documents] dispatch failure", { diagnosticCode: dispatchFailureCode(error), stage, dispatchId, smtpStarted });
     // Never expose SMTP addresses, provider payloads, or credentials in logs.
     if (admin && reservedKey) await admin.from("fr209_mail_reservation").update({ state: "unknown" }).eq("reservation_key", reservedKey).eq("state", "reserved");
     if (claimed && admin && dispatchId !== null) {

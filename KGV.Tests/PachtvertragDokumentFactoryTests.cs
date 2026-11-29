@@ -27,6 +27,22 @@ public sealed class PachtvertragDokumentFactoryTests
     }
 
     [Fact]
+    public void Guardian_is_not_a_cotenant_and_does_not_require_membership_number()
+    {
+        var data = PachtvertragTemplateFactory.BuildData(new PachtvertragTemplateContext
+        {
+            Paechter1 = new MitgliedRecord { Id = 17, Mitgliedsnummer = 1081, Vorname = "Max", Name = "Muster" },
+            Paechter2 = new MitgliedRecord { Id = 18, Vorname = "Eva", Name = "Muster" },
+            ZweiteParteiIstGesetzlicherVertreter = true,
+            ParzelleNummer = "42", ParzelleFlaecheQm = 300m,
+            Pachtbeginn = new DateTime(2026, 4, 1), PachtProQm = .25m
+        });
+        Assert.Equal("Gesetzliche/r Vertreter/in", data.ZweiteParteiBezeichnung);
+        Assert.Equal(string.Empty, data.Paechter2Mitgliedsnummer);
+        Assert.Equal("Eva Muster", data.Paechter2Vollname);
+    }
+
+    [Fact]
     public void Template_data_rejects_a_contract_party_without_a_membership_number()
     {
         var context = new PachtvertragTemplateContext
@@ -42,10 +58,14 @@ public sealed class PachtvertragDokumentFactoryTests
         Assert.Contains("Mitgliedsnummer", error.Message);
     }
 
-    [Fact]
-    public async Task CreateUploadRequest_AssignsPachtvertragToParzelle()
+    [Theory]
+    [InlineData("v9", FormularDokumentStatus.Signiert, false)]
+    [InlineData("v10", FormularDokumentStatus.Signiert, false)]
+    [InlineData("v11", FormularDokumentStatus.Unsigniert, false)]
+    [InlineData("v11", FormularDokumentStatus.Signiert, true)]
+    public async Task CreateUploadRequest_AssignsPachtvertragToParzelle(string version, string status, bool rejected)
     {
-        var request = await PachtvertragDokumentFactory.CreateUploadRequestAsync(
+        Task<DokumentUploadRequest> CreateRequest() => PachtvertragDokumentFactory.CreateUploadRequestAsync(
             hauptmitglied: new MitgliedRecord
             {
                 Id = 17,
@@ -80,9 +100,16 @@ public sealed class PachtvertragDokumentFactoryTests
                 Iban = "DE00123456780000000000",
                 Bic = "MUSTDEFFXXX"
             },
-            status: FormularDokumentStatus.Signiert,
-            templateProvider: new CanonicalPdfTemplateProvider());
+            status: status,
+            templateProvider: new CanonicalPdfTemplateProvider(version));
 
+        if (rejected)
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(CreateRequest);
+            Assert.Contains("serverseitig finalisiert", error.Message);
+            return;
+        }
+        var request = await CreateRequest();
         Assert.Equal(42, request.ParzelleId);
         Assert.Null(request.MitgliedId);
         Assert.NotEmpty(request.FileContent);

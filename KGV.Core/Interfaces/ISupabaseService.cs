@@ -188,6 +188,8 @@ namespace KGV.Core.Interfaces
         Task VoteMembershipBoardReviewAsync(long reviewId, string vote, string? noReason);
         Task<bool> CanDecideMembershipBoardReviewAsync();
         Task DecideMembershipBoardReviewAsync(long reviewId, string result, string path, DateOnly? meetingDate, string? reason, DateOnly? admissionDate);
+        Task GenerateMembershipDecisionDocumentAsync(long memberId, long processId);
+        Task SendMembershipDecisionDocumentAsync(long processId);
         /// <summary>
         /// Prüft, ob für die angegebene Parzelle bereits eine signierte Pachtvertragsfassung vorliegt.
         /// </summary>

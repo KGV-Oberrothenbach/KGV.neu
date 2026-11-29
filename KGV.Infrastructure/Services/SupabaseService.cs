@@ -2759,12 +2759,14 @@ namespace KGV.Infrastructure.Services
             "CreateNebenmitgliedAsync",
             async () =>
             {
-                if (request == null || request.HauptmitgliedId <= 0 || string.IsNullOrWhiteSpace(request.Vorname) || string.IsNullOrWhiteSpace(request.Nachname) || !request.MitgliedSeit.HasValue)
+                if (request == null || request.HauptmitgliedId <= 0 || string.IsNullOrWhiteSpace(request.Vorname) || string.IsNullOrWhiteSpace(request.Nachname) || (!request.AlsAntragsteller && !request.MitgliedSeit.HasValue))
                     return null;
 
                 var client = await EnsureClientAsync();
                 var hauptmitglied = await GetMitgliedByIdAsync(request.HauptmitgliedId);
                 if (hauptmitglied == null)
+                    return null;
+                if (request.AlsAntragsteller && (hauptmitglied.HauptmitgliedId.HasValue || hauptmitglied.AufnahmeStatus != "aufgenommen" || hauptmitglied.MitgliedEnde.HasValue))
                     return null;
 
                 var insertRecord = CreateNebenmitgliedInsertPayload(request, hauptmitglied);
@@ -3394,9 +3396,10 @@ namespace KGV.Infrastructure.Services
                 Handy = CleanOptionalText(request.Handy),
                 Email = CleanOptionalText(request.Email),
                 Geburtsdatum = request.Geburtsdatum.HasValue ? NormalizeDateOnly(request.Geburtsdatum.Value) : null,
-                MitgliedSeit = NormalizeDateOnly(request.MitgliedSeit.Value),
+                MitgliedSeit = request.AlsAntragsteller ? null : NormalizeDateOnly(request.MitgliedSeit!.Value),
                 WhatsappEinwilligung = request.WhatsappEinwilligung,
-                Aktiv = true
+                AufnahmeStatus = request.AlsAntragsteller ? "antrag_offen" : "aufgenommen",
+                Aktiv = !request.AlsAntragsteller
             };
         }
 
@@ -3966,6 +3969,40 @@ namespace KGV.Infrastructure.Services
                 p_sitzungsdatum = meetingDate?.ToString("yyyy-MM-dd"), p_begruendung = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
                 p_aufnahmedatum = admissionDate?.ToString("yyyy-MM-dd")
             });
+        }
+
+        public Task GenerateMembershipDecisionDocumentAsync(long memberId, long processId)
+        {
+            if (memberId <= 0 || processId <= 0) throw new ArgumentOutOfRangeException(nameof(processId));
+            return PostMembershipDecisionDocumentAsync("kgv-generate-contract", new
+            {
+                action = "finalize", type = "aufnahmebestaetigung", member_id = memberId, kommunikationsvorgang_id = processId
+            });
+        }
+
+        public async Task SendMembershipDecisionDocumentAsync(long processId)
+        {
+            if (processId <= 0) throw new ArgumentOutOfRangeException(nameof(processId));
+            var client = await EnsureClientAsync();
+            var dispatchId = await client.Rpc<long>("prepare_contract_dispatch", new
+            {
+                p_kommunikationsvorgang_id = processId, p_erneuter_versand_von_id = (long?)null
+            });
+            if (dispatchId <= 0) throw new InvalidOperationException("Die Versandinstanz konnte nicht vorbereitet werden.");
+            await PostMembershipDecisionDocumentAsync("kgv-send-contract-documents", new { versandinstanz_id = dispatchId });
+        }
+
+        private async Task PostMembershipDecisionDocumentAsync(string function, object payload)
+        {
+            var token = await _authService.GetAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(token)) throw new InvalidOperationException("Eine gültige Anmeldung ist erforderlich.");
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabaseUrl.TrimEnd('/')}/functions/v1/{function}");
+            request.Headers.Add("apikey", _publishableKey);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            using var response = await _documentUploadHttpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Der Server konnte die Aktion nicht abschließen ({(int)response.StatusCode}).");
         }
 
         private static string FormatBoardAuthorizationSource(MembershipBoardAuthorizationSourceRecord source)

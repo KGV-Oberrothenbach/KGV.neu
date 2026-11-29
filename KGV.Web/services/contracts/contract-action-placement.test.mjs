@@ -12,7 +12,7 @@ test("membership and lease actions are limited to their domain views", async () 
 
   assert.doesNotMatch(page, /ContractComposer/);
   assert.match(page, /mitglied-dokumente" && selectedMemberId && <MemberDocumentWorkspace/);
-  assert.match(memberMasterData, /member && !member\.hauptmitglied_id && <>\s*<MembershipApplicationAction/);
+  assert.match(memberMasterData, /member && <MembershipApplicationAction/);
   assert.match(memberParcelDetail, /selected\.isCurrent && assignment\.von_datum && <LeaseContractAction/);
   assert.match(leaseFlow, /parcelId: number;\s*startDate: string/);
   assert.doesNotMatch(leaseFlow, /listEligibleLeaseParcels|fixedParcel/);
