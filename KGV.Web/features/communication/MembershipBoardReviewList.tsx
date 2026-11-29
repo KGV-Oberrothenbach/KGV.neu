@@ -14,11 +14,12 @@ const sourceText = (source: MembershipBoardAuthorizationSource) => source.berech
   ? `Vertretung für ${source.vertretene_funktionsbezeichnung_snapshot ?? source.funktionsbezeichnung_snapshot}`
   : `Direkt: ${source.funktionsbezeichnung_snapshot}`;
 
-export function MembershipBoardReviewList({ session }: { session: BrowserSession }) {
+export function MembershipBoardReviewList({ session, currentMemberId }: { session: BrowserSession; currentMemberId: number | null }) {
   const club = useSelectedClub();
   const [rows, setRows] = useState<MembershipBoardReview[]>([]);
   const [selected, setSelected] = useState<MembershipBoardReview | null>(null);
   const [votes, setVotes] = useState<MembershipBoardVote[]>([]);
+  const [votesReviewId, setVotesReviewId] = useState<number | null>(null);
   const [canDecide, setCanDecide] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,10 +46,15 @@ export function MembershipBoardReviewList({ session }: { session: BrowserSession
 
   useEffect(() => {
     if (!selected) return;
-    void listMembershipBoardVotes(club, session, selected.bearbeitung_id)
-      .then(setVotes)
-      .catch(() => setMessage("Stimmen konnten nicht geladen werden."));
+    let active = true;
+    const reviewId = selected.bearbeitung_id;
+    void listMembershipBoardVotes(club, session, reviewId)
+      .then(rows => { if (active) { setVotes(rows); setVotesReviewId(reviewId); } })
+      .catch(() => { if (active) { setVotes([]); setVotesReviewId(null); setMessage("Stimmen konnten nicht geladen werden."); } });
+    return () => { active = false; };
   }, [club, session, selected]);
+
+  const canVote = selected?.entscheidung === "offen" && votesReviewId === selected.bearbeitung_id && currentMemberId !== null && votes.some(row => row.mitglied_id === currentMemberId);
 
   const openDocument = async () => {
     if (!selected?.final_dokument_id) {
@@ -64,7 +70,7 @@ export function MembershipBoardReviewList({ session }: { session: BrowserSession
   };
 
   const vote = async (value: "ja" | "nein") => {
-    if (!selected) return;
+    if (!selected || !canVote) return;
     const reason = value === "nein" ? window.prompt("Persönliche Begründung (optional)") : null;
     try {
       await voteMembershipBoardReview(club, session, selected.bearbeitung_id, value, reason);
@@ -108,6 +114,7 @@ export function MembershipBoardReviewList({ session }: { session: BrowserSession
   };
 
   const createAdmissionConfirmation = async (review: MembershipBoardReview) => {
+    if (!canDecide) return;
     try {
       setBusy(true);
       const process = await ensureAdmissionConfirmationProcess(club, session, review.bearbeitung_id);
@@ -151,7 +158,7 @@ export function MembershipBoardReviewList({ session }: { session: BrowserSession
           {voteRow.berechtigungsquellen.map((source, index) => <small key={`${source.snapshot_person_id}-${index}`} className="detail-hint">{sourceText(source)}<br /></small>)}
         </section>)}
         {selected.entscheidung === "offen" && <div className="editor-actions">
-          <button onClick={() => void vote("ja")} disabled={busy}>Zustimmen</button><button className="secondary-action" onClick={() => void vote("nein")} disabled={busy}>Ablehnen</button>
+          {canVote && <><button onClick={() => void vote("ja")} disabled={busy}>Zustimmen</button><button className="secondary-action" onClick={() => void vote("nein")} disabled={busy}>Ablehnen</button></>}
           {canDecide && <><button onClick={() => void decide("annehmen")} disabled={busy}>Aufnahme bestätigen</button><button className="secondary-action" onClick={() => void decide("ablehnen")} disabled={busy}>Antrag ablehnen</button></>}
         </div>}
         {(selected.entscheidung === "angenommen" || selected.aufnahmebestaetigung_vorgang_id) && <div className="editor-actions">

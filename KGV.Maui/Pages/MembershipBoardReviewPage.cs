@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using KGV.Core.Interfaces;
 using KGV.Core.Models;
+using KGV.Core.Security;
 using KGV.Maui.Services.Documents;
 using KGV.Maui.State;
 using Microsoft.Maui;
@@ -110,7 +111,8 @@ internal sealed class MembershipBoardReviewDetailPage : ContentPage
         }
         if (review.Entscheidung != "offen")
         {
-            if (review.DecisionDocumentProcessId is long processId)
+            if (review.DecisionDocumentProcessId is long processId &&
+                (review.DecisionDocumentId is null ? _canDecide : _user.CurrentUserContext?.HasFachrecht(FachrechteV2.VertragVersenden) == true))
             {
                 var action = new Button
                 {
@@ -118,6 +120,7 @@ internal sealed class MembershipBoardReviewDetailPage : ContentPage
                 };
                 action.Clicked += async (_, _) =>
                 {
+                    if (review.DecisionDocumentId is null ? !_canDecide : _user.CurrentUserContext?.HasFachrecht(FachrechteV2.VertragVersenden) != true) return;
                     action.IsEnabled = false;
                     try
                     {

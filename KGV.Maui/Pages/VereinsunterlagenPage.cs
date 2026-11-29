@@ -73,7 +73,7 @@ public sealed class VereinsunterlagenPage : ContentPage
         if (_isBusy)
             return;
 
-        if (!CanManage)
+        if (!CanManage && !(_userContextState.CurrentUserContext?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true))
         {
             _documentTypes.Clear();
             SetStatus("Für Vereinsunterlagen fehlt die Berechtigung.", true);
@@ -111,7 +111,7 @@ public sealed class VereinsunterlagenPage : ContentPage
         title.SetBinding(Label.TextProperty, nameof(DocumentTypeItem.Title));
         var relevant = new Label { TextColor = Colors.DarkSlateBlue, LineBreakMode = LineBreakMode.WordWrap };
         relevant.SetBinding(Label.TextProperty, nameof(DocumentTypeItem.RelevantVersion));
-        var add = new Button { Text = "Neue Fassung", HorizontalOptions = LayoutOptions.End };
+        var add = new Button { Text = "Neue Fassung", HorizontalOptions = LayoutOptions.End, IsVisible = CanManage };
         add.Clicked += (_, _) =>
         {
             if ((add.BindingContext as DocumentTypeItem) is { } item)
@@ -223,6 +223,7 @@ public sealed class VereinsunterlagenPage : ContentPage
 
     private async Task ReviewAndSaveAsync()
     {
+        if (!CanManage) return;
         var buildResult = await TryBuildRequestAsync();
         if (buildResult.Request == null)
         {

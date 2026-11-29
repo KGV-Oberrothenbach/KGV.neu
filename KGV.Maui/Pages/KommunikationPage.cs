@@ -31,6 +31,9 @@ public sealed class KommunikationPage : ContentPage
 
     public CommunicationArea FixedArea { get; }
 
+    private bool CanManage => PermissionChecks.CanManageCommunicationWorkflows(_userContext.CurrentUserContext);
+    private bool CanPrint => _userContext.CurrentUserContext?.HasFachrecht(FachrechteV2.DruckVerwalten) == true;
+
     public KommunikationPage(
         CommunicationArea fixedArea,
         IPreparedContractRepository repository,
@@ -54,6 +57,7 @@ public sealed class KommunikationPage : ContentPage
         FixedArea = fixedArea;
         Title = AreaTitle(FixedArea);
 
+        if (!CanManage) _filter = SignatureFilter.All;
         var mine = FilterButton("Meine", SignatureFilter.Mine);
         var unassigned = FilterButton("Unzugeordnet", SignatureFilter.Unassigned);
         var all = FilterButton("Alle", SignatureFilter.All);
@@ -123,8 +127,8 @@ public sealed class KommunikationPage : ContentPage
         _statusLabel.Text = "Vorgänge werden geladen...";
         try
         {
-            if (!PermissionChecks.CanManageCommunicationWorkflows(_userContext.CurrentUserContext))
-                throw new InvalidOperationException("Vorgänge sind nur für Admin und Vorstand verfügbar.");
+            if (!CanManage && !PermissionChecks.CanReadCommunicationWorkflows(_userContext.CurrentUserContext))
+                throw new InvalidOperationException("Für Vorgänge fehlt die Leseberechtigung.");
             var currentUserId = CurrentUserId();
 
             var contracts = await _repository.ListForAreaAsync(FixedArea, _showAllHistory);
@@ -133,7 +137,7 @@ public sealed class KommunikationPage : ContentPage
             var filtered = contracts.Where(contract => MatchesFilter(contract, currentUserId)).OrderByDescending(contract => contract.BearbeitetAm).ToList();
             _items.Clear();
             foreach (var contract in filtered)
-                _items.Add(new SignatureListItem(contract, MemberName(contract.MitgliedId, members), GardenNumber(contract.ParzelleId, parcels), currentUserId, FixedArea));
+                _items.Add(new SignatureListItem(contract, MemberName(contract.MitgliedId, members), GardenNumber(contract.ParzelleId, parcels), currentUserId, FixedArea, CanManage, CanPrint));
             _emptyLabel.IsVisible = _items.Count == 0;
             _statusLabel.IsVisible = false;
         }
@@ -151,7 +155,7 @@ public sealed class KommunikationPage : ContentPage
 
     private async Task OpenAsync(SignatureListItem item)
     {
-        if (FixedArea != CommunicationArea.Signatures)
+        if (!CanManage || FixedArea != CommunicationArea.Signatures)
             return;
         if (!item.IsMine)
         {
@@ -397,7 +401,7 @@ public sealed class KommunikationPage : ContentPage
 
     private async Task ClaimAsync(SignatureListItem item)
     {
-        if (!item.IsUnassigned) return;
+        if (!CanManage || !item.IsUnassigned) return;
         var currentUserId = CurrentUserId();
         try
         {
@@ -422,7 +426,7 @@ public sealed class KommunikationPage : ContentPage
 
     private async Task CompletePrintAsync(SignatureListItem item)
     {
-        if (FixedArea != CommunicationArea.Print || !item.CanCompletePrint)
+        if (!CanPrint || FixedArea != CommunicationArea.Print || !item.CanCompletePrint)
             return;
         try { await _repository.CompletePrintAsync(item.Contract.Id); await LoadAsync(); }
         catch (Exception ex) { await DisplayAlertAsync("Druckausgabe", ex.Message, "OK"); await LoadAsync(); }
@@ -430,7 +434,7 @@ public sealed class KommunikationPage : ContentPage
 
     private async Task DiscardAsync(SignatureListItem item)
     {
-        if (!item.IsMine || item.Contract.Status is not (PreparedContractConstants.Prepared or PreparedContractConstants.ReadyForSignature or PreparedContractConstants.FinalReview)) return;
+        if (!CanManage || !item.IsMine || item.Contract.Status is not (PreparedContractConstants.Prepared or PreparedContractConstants.ReadyForSignature or PreparedContractConstants.FinalReview)) return;
         var confirmed = await DisplayAlertAsync("Vorgang verwerfen", "Vorgang wirklich verwerfen? Alle bisherigen Eingaben und Unterschriften dieses Vorgangs gehen verloren. Bereits versendete Vereinsunterlagen bleiben erhalten.", "Verwerfen", "Abbrechen");
         if (!confirmed) return;
         try { await _repository.DiscardAsync(item.Contract.Id, item.Contract.Revision); await LoadAsync(); }
@@ -448,7 +452,7 @@ public sealed class KommunikationPage : ContentPage
         var assignment = new Label { FontSize = 12, TextColor = Colors.Gray };
         assignment.SetBinding(Label.TextProperty, nameof(SignatureListItem.Assignment));
         var claim = new Button { Text = "Übernehmen", HorizontalOptions = LayoutOptions.Start };
-        claim.SetBinding(IsVisibleProperty, nameof(SignatureListItem.IsUnassigned));
+        claim.SetBinding(IsVisibleProperty, nameof(SignatureListItem.CanClaim));
         claim.Clicked += async (sender, _) => { if (sender is Button { BindingContext: SignatureListItem item }) await ClaimAsync(item); };
         var action = new Button { HorizontalOptions = LayoutOptions.Start };
         action.SetBinding(Button.TextProperty, nameof(SignatureListItem.PrimaryAction));
@@ -506,16 +510,19 @@ public sealed class KommunikationPage : ContentPage
 
     private sealed class SignatureListItem
     {
-        public SignatureListItem(KommunikationsvorgangDto contract, string memberName, string? gardenNumber, Guid currentUserId, CommunicationArea area)
-        { Contract = contract; MemberName = memberName; GardenNumber = gardenNumber; IsMine = contract.ZugewiesenAn == currentUserId; Area = area; IsUnassigned = contract.ZugewiesenAn is null && area is not CommunicationArea.Sent and not CommunicationArea.History && contract.Status is (PreparedContractConstants.Prepared or PreparedContractConstants.ReadyForSignature); }
+        public SignatureListItem(KommunikationsvorgangDto contract, string memberName, string? gardenNumber, Guid currentUserId, CommunicationArea area, bool canManage, bool canPrint)
+        { CanManage = canManage; CanPrint = canPrint; Contract = contract; MemberName = memberName; GardenNumber = gardenNumber; IsMine = contract.ZugewiesenAn == currentUserId; Area = area; IsUnassigned = contract.ZugewiesenAn is null && area is not CommunicationArea.Sent and not CommunicationArea.History && contract.Status is (PreparedContractConstants.Prepared or PreparedContractConstants.ReadyForSignature); }
         public KommunikationsvorgangDto Contract { get; } public string MemberName { get; } public string? GardenNumber { get; } public bool IsMine { get; } public bool IsUnassigned { get; } public CommunicationArea Area { get; }
         public string DocumentType => Contract.Dokumenttyp == PreparedContractConstants.MembershipApplication ? "Mitgliedsantrag" : Contract.Dokumenttyp == PreparedContractConstants.MaintenanceContract ? "Wartungsvertrag" : string.IsNullOrWhiteSpace(Contract.Dokumenttyp) ? "Kommunikationsvorgang" : Contract.Dokumenttyp;
         public string Details => GardenNumber is null ? MemberName : $"{MemberName} · Garten {GardenNumber}";
         public string Status => Contract.Status switch { PreparedContractConstants.Prepared => "Vorbereitet", PreparedContractConstants.ReadyForSignature => "Zur Signatur", PreparedContractConstants.FinalReview => "Letzte Prüfung", "mail_bereit" => "Versandbereit", "wird_versendet" => "Wird versendet", "druck_bereit" => "Druckbereit", PreparedContractConstants.Completed => "Erledigt", "fehler" => "Fehler", "abgebrochen" => "Abgebrochen", PreparedContractConstants.Discarded => "Verworfen", _ => Contract.Status };
         public string PrimaryAction => Contract.Status == PreparedContractConstants.FinalReview ? "Letzte Prüfung" : "Zur Signatur";
-        public bool CanOpen => Area == CommunicationArea.Signatures && IsMine;
-        public bool CanCompletePrint => Area == CommunicationArea.Print && IsMine && Contract.Status == "druck_bereit";
-        public bool CanDiscard => IsMine && Contract.Status is PreparedContractConstants.Prepared or PreparedContractConstants.ReadyForSignature or PreparedContractConstants.FinalReview;
+        public bool CanManage { get; }
+        public bool CanPrint { get; }
+        public bool CanClaim => CanManage && IsUnassigned;
+        public bool CanOpen => CanManage && Area == CommunicationArea.Signatures && IsMine;
+        public bool CanCompletePrint => CanPrint && Area == CommunicationArea.Print && IsMine && Contract.Status == "druck_bereit";
+        public bool CanDiscard => CanManage && IsMine && Contract.Status is PreparedContractConstants.Prepared or PreparedContractConstants.ReadyForSignature or PreparedContractConstants.FinalReview;
         public string Assignment => IsMine ? "Mir zugewiesen" : IsUnassigned ? "Unzugeordnet" : "Anderem Bearbeiter zugewiesen";
     }
 }

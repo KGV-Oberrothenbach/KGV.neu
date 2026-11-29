@@ -150,7 +150,7 @@ public sealed class AdminShell : Shell, IAppShellInitializer
 
         Items.Add(CreateItem("Startseite", "home", () => _services.GetRequiredService<HomePage>()));
         Items.Add(CreateItem("Impressum", "impressum", () => _services.GetRequiredService<ImpressumPage>()));
-        if (PermissionChecks.CanManageCommunicationWorkflows(_userContextState.CurrentUserContext))
+        if (PermissionChecks.CanReadCommunicationWorkflows(_userContextState.CurrentUserContext) || PermissionChecks.CanManageCommunicationWorkflows(_userContextState.CurrentUserContext))
         {
             var communicationPages = _services.GetRequiredService<KommunikationPageFactory>();
 
@@ -198,15 +198,15 @@ public sealed class AdminShell : Shell, IAppShellInitializer
 
         var managementEntries = new List<(string ContentTitle, string Route, Func<Page> PageFactory)>();
         var managementContext = _userContextState.CurrentUserContext;
-        if (PermissionChecks.CanManageClubSeasonConfiguration(managementContext))
+        if (PermissionChecks.CanManageClubSeasonConfiguration(managementContext) || managementContext?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true)
             managementEntries.Add(("Saisonverwaltung", "season_management", () => _services.GetRequiredService<SaisonverwaltungPage>()));
         if (PermissionChecks.HasAnyFinanceAccess(managementContext))
             managementEntries.Add(("Jahresabschluss", "annual_closing", () => _services.GetRequiredService<JahresabschlussPage>()));
         if (PermissionChecks.CanRegisterHistoricalContracts(managementContext))
             managementEntries.Add(("Historische Verträge", "historical_contracts", () => _services.GetRequiredService<HistoricalContractRegistrationPage>()));
-        if (PermissionChecks.CanManageClubConfiguration(managementContext))
+        if (PermissionChecks.CanManageClubConfiguration(managementContext) || managementContext?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true)
             managementEntries.Add(("Vereinskonfiguration", "club_configuration", () => _services.GetRequiredService<VereinskonfigurationPage>()));
-        if (PermissionChecks.CanManageClubDocuments(managementContext))
+        if (PermissionChecks.CanManageClubDocuments(managementContext) || managementContext?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true)
             managementEntries.Add(("Vereinsunterlagen", "club_documents", () => _services.GetRequiredService<VereinsunterlagenPage>()));
         if (PermissionChecks.CanManageClubFunctions(managementContext))
             managementEntries.Add(("Vereinsfunktionen", "club_functions", () => _services.GetRequiredService<VereinsfunktionenPage>()));
@@ -429,7 +429,7 @@ public sealed class AdminShell : Shell, IAppShellInitializer
             AddNavigationButton(menu, _workhoursReviewItem?.Title ?? "Arbeitsstunden freigeben", "workhours_review");
         if (PermissionChecks.CanManageExports(_userContextState.CurrentUserContext))
             AddNavigationButton(menu, "Export", "export");
-        if (PermissionChecks.CanManageCommunicationWorkflows(_userContextState.CurrentUserContext))
+        if (PermissionChecks.CanReadCommunicationWorkflows(_userContextState.CurrentUserContext) || PermissionChecks.CanManageCommunicationWorkflows(_userContextState.CurrentUserContext))
             AddNormalGroup(menu, "processes", "Vorgänge", new[]
             {
                 ("Signaturen", CommunicationAreaRoutes.Signatures, true),
@@ -443,11 +443,11 @@ public sealed class AdminShell : Shell, IAppShellInitializer
 
         var managementEntries = new List<(string Title, string Route, bool Visible)>();
         var context = _userContextState.CurrentUserContext;
-        if (PermissionChecks.CanManageClubSeasonConfiguration(context)) managementEntries.Add(("Saisonverwaltung", "season_management", true));
+        if (PermissionChecks.CanManageClubSeasonConfiguration(context) || context?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true) managementEntries.Add(("Saisonverwaltung", "season_management", true));
         if (PermissionChecks.HasAnyFinanceAccess(context)) managementEntries.Add(("Jahresabschluss", "annual_closing", true));
         if (PermissionChecks.CanRegisterHistoricalContracts(context)) managementEntries.Add(("Historische Verträge", "historical_contracts", true));
-        if (PermissionChecks.CanManageClubConfiguration(context)) managementEntries.Add(("Vereinskonfiguration", "club_configuration", true));
-        if (PermissionChecks.CanManageClubDocuments(context))
+        if (PermissionChecks.CanManageClubConfiguration(context) || context?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true) managementEntries.Add(("Vereinskonfiguration", "club_configuration", true));
+        if (PermissionChecks.CanManageClubDocuments(context) || context?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true)
         {
             managementEntries.Add(("Vereinsunterlagen", "club_documents", true));
         }

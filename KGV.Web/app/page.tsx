@@ -155,7 +155,7 @@ function WorkspaceContent({ session, email, club, context, fachrechteV2, onLogou
   const selectedParcelId = workspaceContext.parzelleId;
   const selectedSeason = seasons.find((item) => item.id === workspaceContext.saisonId) ?? null;
   const season = selectedSeason?.jahr ?? workspaceContext.saisonJahr ?? new Date().getFullYear();
-  const canAccessCommunication = hasRight("vorgang.lesen") || hasRight("vorgang.bearbeiten") || hasRight("vorstandsvorgang.bearbeiten");
+  const canAccessCommunication = hasRight("vereinsdaten.alle_lesen") || hasRight("vorgang.lesen") || hasRight("vorgang.bearbeiten") || hasRight("vorstandsvorgang.bearbeiten");
   const refreshOpenProcessCount = useCallback(async () => {
     if (!canAccessCommunication) { setOpenProcessCount(0); setOpenProcessCounts({ signature: 0, mail: 0, print: 0 }); return; }
     try {
@@ -250,9 +250,9 @@ function WorkspaceContent({ session, email, club, context, fachrechteV2, onLogou
     canApproveWorkHours: hasRight("arbeitsstunden.freigeben"),
     canExport: canExportData(capabilityContext) && hasRight("auswertung.lesen") && hasRight("export.ausfuehren"),
     canManageProcesses: canAccessCommunication,
-    canManageSeasonConfiguration: canManageClubSeasonConfiguration(capabilityContext),
+    canManageSeasonConfiguration: hasRight("vereinsdaten.alle_lesen") || canManageClubSeasonConfiguration(capabilityContext),
     canPerformYearEndClosing: canPerformYearEndClosing(capabilityContext),
-    canManageClubConfiguration: canManageClubConfiguration(capabilityContext, hasRight("verein.konfiguration")),
+    canManageClubConfiguration: hasRight("vereinsdaten.alle_lesen") || canManageClubConfiguration(capabilityContext, hasRight("verein.konfiguration")),
     canManageClubDocuments: hasRight("vereinsunterlagen.verwalten") || hasRight("vereinsdaten.alle_lesen"),
     canReadDocumentTypes: hasRight("dokumenttyp.verwalten") || hasRight("dokumentwirkung.verwalten") || hasRight("vereinsdaten.alle_lesen"),
     canManageClubFunctions: canManageClubFunctions(capabilityContext),
@@ -304,14 +304,14 @@ function WorkspaceContent({ session, email, club, context, fachrechteV2, onLogou
           {effectiveActiveId === "bekanntmachungen" && <AnnouncementManagement session={session} canEdit={hasRight("bekanntmachung.verwalten")} onBack={() => setActiveId("start")} />}
           {effectiveActiveId === "impressum" && <ImprintPage session={session} />}
           {effectiveActiveId === "export" && <ExportCenter session={session} season={season} canExport={canExportData(capabilityContext) && hasRight("auswertung.lesen") && hasRight("export.ausfuehren")} canCreateSerialLetters={hasRight("serienbrief.erstellen")} canExportJae={hasRight("zaehler.lesen") && hasRight("parzelle.lesen") && hasRight("mitglied.lesen")} />}
-          {effectiveActiveId === "signaturen" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} area="signature" onChanged={() => void refreshOpenProcessCount()} />}
-          {effectiveActiveId === "dokumente" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} area="documents" onChanged={() => void refreshOpenProcessCount()} />}
-          {effectiveActiveId === "vorstand" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} area="board" onChanged={() => void refreshOpenProcessCount()} />}
-          {effectiveActiveId === "mailausgang" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} area="mail" onChanged={() => void refreshOpenProcessCount()} />}
-          {effectiveActiveId === "versendet" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} area="sent" onChanged={() => void refreshOpenProcessCount()} />}
-          {effectiveActiveId === "druckausgabe" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} area="print" onChanged={() => void refreshOpenProcessCount()} />}
-          {effectiveActiveId === "verlauf" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} area="history" onChanged={() => void refreshOpenProcessCount()} />}
-          {effectiveActiveId === "saisons" && hasRight("saison.verwalten") && <SeasonManagement session={session} onSeasonSaved={(saved) => { setSeasons((current) => [...current.filter((item) => item.id !== saved.id), saved].sort((a, b) => b.jahr - a.jahr)); selectWorkspaceSeason(saved); }} />}
+          {effectiveActiveId === "signaturen" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} currentMemberId={context.mitgliedId} canManage={hasRight("vorgang.bearbeiten")} canPrint={hasRight("druck.verwalten")} area="signature" onChanged={() => void refreshOpenProcessCount()} />}
+          {effectiveActiveId === "dokumente" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} currentMemberId={context.mitgliedId} canManage={hasRight("vorgang.bearbeiten")} canPrint={hasRight("druck.verwalten")} area="documents" onChanged={() => void refreshOpenProcessCount()} />}
+          {effectiveActiveId === "vorstand" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} currentMemberId={context.mitgliedId} canManage={hasRight("vorgang.bearbeiten")} canPrint={hasRight("druck.verwalten")} area="board" onChanged={() => void refreshOpenProcessCount()} />}
+          {effectiveActiveId === "mailausgang" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} currentMemberId={context.mitgliedId} canManage={hasRight("vorgang.bearbeiten")} canPrint={hasRight("druck.verwalten")} area="mail" onChanged={() => void refreshOpenProcessCount()} />}
+          {effectiveActiveId === "versendet" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} currentMemberId={context.mitgliedId} canManage={hasRight("vorgang.bearbeiten")} canPrint={hasRight("druck.verwalten")} area="sent" onChanged={() => void refreshOpenProcessCount()} />}
+          {effectiveActiveId === "druckausgabe" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} currentMemberId={context.mitgliedId} canManage={hasRight("vorgang.bearbeiten")} canPrint={hasRight("druck.verwalten")} area="print" onChanged={() => void refreshOpenProcessCount()} />}
+          {effectiveActiveId === "verlauf" && canAccessCommunication && <CommunicationCenter session={session} userId={session.user.id} currentMemberId={context.mitgliedId} canManage={hasRight("vorgang.bearbeiten")} canPrint={hasRight("druck.verwalten")} area="history" onChanged={() => void refreshOpenProcessCount()} />}
+          {effectiveActiveId === "saisons" && (hasRight("saison.verwalten") || hasRight("vereinsdaten.alle_lesen")) && <SeasonManagement session={session} canManage={hasRight("saison.verwalten")} onSeasonSaved={(saved) => { setSeasons((current) => [...current.filter((item) => item.id !== saved.id), saved].sort((a, b) => b.jahr - a.jahr)); selectWorkspaceSeason(saved); }} />}
           {effectiveActiveId === "verein" && <ClubConfiguration key={club.vereinId} session={session} canManage={canManageClubConfiguration(capabilityContext, hasRight("verein.konfiguration"))} />}
           {effectiveActiveId === "vereinsunterlagen" && (hasRight("vereinsunterlagen.verwalten") || hasRight("vereinsdaten.alle_lesen")) && <ClubDocumentsManagement key={club.vereinId} session={session} canManage={hasRight("vereinsunterlagen.verwalten")} />}
           {effectiveActiveId === "dokumenttypen" && (hasRight("dokumenttyp.verwalten") || hasRight("dokumentwirkung.verwalten") || hasRight("vereinsdaten.alle_lesen")) && <DocumentTypeManagement key={club.vereinId} session={session} canManage={hasRight("dokumenttyp.verwalten")} canManageEffects={hasRight("dokumentwirkung.verwalten")} />}

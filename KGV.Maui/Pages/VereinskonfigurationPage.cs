@@ -147,7 +147,7 @@ public sealed class VereinskonfigurationPage : ContentPage
         if (_isBusy)
             return;
 
-        if (!IsAdmin)
+        if (!IsAdmin && !(_userContextState.CurrentUserContext?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true))
         {
             _currentRecord = null;
             SetStatus("Für die Vereinskonfiguration fehlt die Berechtigung.", true);

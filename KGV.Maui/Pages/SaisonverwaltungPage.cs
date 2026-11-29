@@ -165,7 +165,7 @@ public sealed class SaisonverwaltungPage : ContentPage
         if (_isBusy)
             return;
 
-        if (!IsAdmin)
+        if (!IsAdmin && !(_userContextState.CurrentUserContext?.HasFachrecht(FachrechteV2.VereinsdatenAlleLesen) == true))
         {
             _saisons.Clear();
             SetStatus("Für die Saisonverwaltung fehlt die Berechtigung.", isError: true);
