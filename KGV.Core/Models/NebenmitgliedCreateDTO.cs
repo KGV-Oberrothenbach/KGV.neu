@@ -8,6 +8,7 @@ namespace KGV.Core.Models
         public string Vorname { get; set; } = string.Empty;
         public string Nachname { get; set; } = string.Empty;
         public bool AdresseUebernehmen { get; set; }
+        public bool AlsAntragsteller { get; set; }
         public string? Telefon { get; set; }
         public string? Handy { get; set; }
         public string? Adresse { get; set; }

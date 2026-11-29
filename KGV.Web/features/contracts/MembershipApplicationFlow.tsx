@@ -198,7 +198,8 @@ export function MembershipApplicationFlow({ session, memberId, onSaved, onPrepar
   };
 
   if (!data) return <p className="detail-hint">Mitgliedsantrag wird geladen …</p>;
-  if (data.member.hauptmitglied_id !== null) return <section className="contract-composer"><p className="detail-hint">Für Nebenmitglieder kann kein eigener Mitgliedsantrag erstellt werden. Die Mitunterzeichnung beim Mitgliedsantrag des Hauptmitglieds bleibt möglich.</p></section>;
+  if (preparedContractId && !resumeContext) return <section className="contract-composer"><p className="detail-hint">{message || "Vorbereiteter Mitgliedsantrag wird geladen …"}</p></section>;
+  if (data.member.hauptmitglied_id !== null && !singleApplicant) return <section className="contract-composer"><p className="detail-hint">Ein eigener Nebenmitgliedsantrag benötigt die neue Einzelantragsvorlage.</p></section>;
   const annualMemberFee = Number(fee.replace(",", "."));
   const contribution = Number.isFinite(annualMemberFee) ? calculateMembershipApplicationContribution(annualMemberFee, startDate, data.season.jahr) : null;
   const activePosition = positions.find(position => position.signatur_schluessel === activePositionKey) ?? null;

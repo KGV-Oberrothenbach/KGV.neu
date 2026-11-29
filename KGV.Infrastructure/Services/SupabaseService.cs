@@ -2759,12 +2759,14 @@ namespace KGV.Infrastructure.Services
             "CreateNebenmitgliedAsync",
             async () =>
             {
-                if (request == null || request.HauptmitgliedId <= 0 || string.IsNullOrWhiteSpace(request.Vorname) || string.IsNullOrWhiteSpace(request.Nachname) || !request.MitgliedSeit.HasValue)
+                if (request == null || request.HauptmitgliedId <= 0 || string.IsNullOrWhiteSpace(request.Vorname) || string.IsNullOrWhiteSpace(request.Nachname) || (!request.AlsAntragsteller && !request.MitgliedSeit.HasValue))
                     return null;
 
                 var client = await EnsureClientAsync();
                 var hauptmitglied = await GetMitgliedByIdAsync(request.HauptmitgliedId);
                 if (hauptmitglied == null)
+                    return null;
+                if (request.AlsAntragsteller && (hauptmitglied.HauptmitgliedId.HasValue || hauptmitglied.AufnahmeStatus != "aufgenommen" || hauptmitglied.MitgliedEnde.HasValue))
                     return null;
 
                 var insertRecord = CreateNebenmitgliedInsertPayload(request, hauptmitglied);
@@ -3394,9 +3396,10 @@ namespace KGV.Infrastructure.Services
                 Handy = CleanOptionalText(request.Handy),
                 Email = CleanOptionalText(request.Email),
                 Geburtsdatum = request.Geburtsdatum.HasValue ? NormalizeDateOnly(request.Geburtsdatum.Value) : null,
-                MitgliedSeit = NormalizeDateOnly(request.MitgliedSeit.Value),
+                MitgliedSeit = request.AlsAntragsteller ? null : NormalizeDateOnly(request.MitgliedSeit!.Value),
                 WhatsappEinwilligung = request.WhatsappEinwilligung,
-                Aktiv = true
+                AufnahmeStatus = request.AlsAntragsteller ? "antrag_offen" : "aufgenommen",
+                Aktiv = !request.AlsAntragsteller
             };
         }
 
