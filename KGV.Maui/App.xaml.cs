@@ -254,9 +254,10 @@ public partial class App : Application
 
     private async Task RefreshFachrechteV2Async(bool force = false)
     {
-        // Nur Schattenstatus laden; kein Einfluss auf bisherige Navigation.
+        // Compare only a complete, server-evaluated snapshot with the active login context.
         var userId = _userContextState.CurrentUserId;
-        if (userId == null || _userContextState.CurrentUserContext == null)
+        var context = _userContextState.CurrentUserContext;
+        if (userId == null || context == null)
         {
             _userContextState.ClearFachrechteV2();
             return;
@@ -271,15 +272,28 @@ public partial class App : Application
         try
         {
             var rights = await _fachrechteV2SnapshotService.LoadAsync();
-            if (_userContextState.CurrentUserId == userId)
+            if (_userContextState.CurrentUserId == userId && ReferenceEquals(_userContextState.CurrentUserContext, context))
             {
                 _userContextState.SetFachrechteV2(rights);
                 _fachrechteV2ErrorLogged = false;
+                var granted = rights.Where(right => right.Erlaubt).Select(right => right.Code!).ToArray();
+                var ownReadDenied = rights.Any(right => right.Code == Core.Security.FachrechteV2.MitgliedLesen && right.IndividuellEntzogen);
+                var mask = Core.Security.FachrechteV2EffectiveMask.FromNamedRights(granted, ownReadDenied ? null : context.MitgliedId);
+                var namedRightsChanged = rights.Any(right => right.Erlaubt != context.HasFachrecht(right.Code!));
+                if (namedRightsChanged || mask != context.Permissions)
+                {
+                    // A fresh login rebuilds the entire Shell and all pages, including cached action guards.
+                    // Do not change the authorization context underneath a live editor.
+                    await ResetToLoginAsync(
+                        "APP_FACHRECHTE_CHANGED",
+                        "Wirksame Fachrechte wurden geändert. Sitzung wird kontrolliert neu angemeldet.",
+                        "Deine Berechtigungen wurden geändert. Bitte erneut anmelden. Nicht gespeicherte Eingaben wurden nicht übernommen.");
+                }
             }
         }
         catch (Exception ex)
         {
-            if (_userContextState.CurrentUserId == userId)
+            if (_userContextState.CurrentUserId == userId && ReferenceEquals(_userContextState.CurrentUserContext, context))
             {
                 _userContextState.ClearFachrechteV2();
                 if (!_fachrechteV2ErrorLogged)

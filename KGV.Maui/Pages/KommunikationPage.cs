@@ -89,9 +89,9 @@ public sealed class KommunikationPage : ContentPage
             };
         }
 
-        Content = new VerticalStackLayout
+        // CollectionView must have a bounded viewport, not a vertical stack measurement.
+        var header = new VerticalStackLayout
         {
-            Padding = 20,
             Spacing = 12,
             Children =
             {
@@ -100,10 +100,17 @@ public sealed class KommunikationPage : ContentPage
                 new FlexLayout { Direction = FlexDirection.Row, Wrap = FlexWrap.Wrap, Children = { mine, unassigned, all } },
                 (View?)_historyRangeButton ?? new Label { IsVisible = false },
                 _statusLabel,
-                _emptyLabel,
-                _refreshView
+                _emptyLabel
             }
         };
+        var layout = new Grid { Padding = 20, RowSpacing = 12 };
+        layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        layout.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+        Grid.SetRow(header, 0);
+        Grid.SetRow(_refreshView, 1);
+        layout.Children.Add(header);
+        layout.Children.Add(_refreshView);
+        Content = layout;
     }
 
     protected override async void OnAppearing()
@@ -125,6 +132,8 @@ public sealed class KommunikationPage : ContentPage
         _isLoading = true;
         _statusLabel.IsVisible = true;
         _statusLabel.Text = "Vorgänge werden geladen...";
+        _emptyLabel.IsVisible = false;
+        _items.Clear();
         try
         {
             if (!CanManage && !PermissionChecks.CanReadCommunicationWorkflows(_userContext.CurrentUserContext))
@@ -139,10 +148,15 @@ public sealed class KommunikationPage : ContentPage
             foreach (var contract in filtered)
                 _items.Add(new SignatureListItem(contract, MemberName(contract.MitgliedId, members), GardenNumber(contract.ParzelleId, parcels), currentUserId, FixedArea, CanManage, CanPrint));
             _emptyLabel.IsVisible = _items.Count == 0;
-            _statusLabel.IsVisible = false;
+            var filterLabel = _filter switch { SignatureFilter.Mine => "Meine", SignatureFilter.Unassigned => "Unzugeordnet", _ => "Alle" };
+            _statusLabel.Text = $"{_items.Count} Vorgänge · Filter: {filterLabel}";
+            _statusLabel.IsVisible = true;
         }
         catch (Exception ex)
         {
+            _items.Clear();
+            _emptyLabel.IsVisible = false;
+            _statusLabel.IsVisible = true;
             _statusLabel.Text = $"Vorgänge konnten nicht geladen werden: {ex.Message}";
         }
         finally

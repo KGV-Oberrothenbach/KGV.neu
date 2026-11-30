@@ -33,11 +33,19 @@ public sealed class MembershipBoardReviewPage : ContentPage
         };
         var refresh = new RefreshView { Content = _list };
         refresh.Refreshing += async (_, _) => { await LoadAsync(); refresh.IsRefreshing = false; };
-        Content = new VerticalStackLayout { Padding = 20, Spacing = 12, Children =
+        var header = new VerticalStackLayout { Spacing = 12, Children =
         {
             new Label { Text = "Vorstand · Mitgliedsanträge", FontSize = 24, FontAttributes = FontAttributes.Bold },
-            new Label { Text = "Stimmen und Entscheidungen werden serverseitig geprüft.", TextColor = Colors.Gray }, _status, refresh
+            new Label { Text = "Stimmen und Entscheidungen werden serverseitig geprüft.", TextColor = Colors.Gray }, _status
         }};
+        var layout = new Grid { Padding = 20, RowSpacing = 12 };
+        layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        layout.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+        Grid.SetRow(header, 0);
+        Grid.SetRow(refresh, 1);
+        layout.Children.Add(header);
+        layout.Children.Add(refresh);
+        Content = layout;
     }
 
     protected override async void OnAppearing() { base.OnAppearing(); await LoadAsync(); }

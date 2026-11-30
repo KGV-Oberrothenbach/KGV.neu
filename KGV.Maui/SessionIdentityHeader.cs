@@ -133,6 +133,12 @@ internal sealed class SessionIdentityHeader : INotifyPropertyChanged
                 club.TextColor = color;
             }
         }
+        if (!toolbar)
+        {
+            layout.SetAppThemeColor(VisualElement.BackgroundColorProperty, Colors.White, Color.FromArgb("#202124"));
+            club.SetAppThemeColor(Label.TextColorProperty, Colors.Black, Colors.White);
+            user.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#555555"), Colors.LightGray);
+        }
         layout.Children.Add(club);
         layout.Children.Add(user);
         return layout;

@@ -402,7 +402,9 @@ public sealed class AdminShell : Shell, IAppShellInitializer
 
         var menu = new VerticalStackLayout { Padding = new Thickness(12, 24), Spacing = 2 };
         menu.Children.Add(SessionIdentityHeader.CreateFlyoutHeader(this));
-        menu.Children.Add(new Label { Text = "Menü", FontSize = 22, FontAttributes = FontAttributes.Bold, Margin = new Thickness(8, 0, 8, 8) });
+        var heading = new Label { Text = "Menü", FontSize = 22, FontAttributes = FontAttributes.Bold, Margin = new Thickness(8, 0, 8, 8) };
+        heading.SetAppThemeColor(Label.TextColorProperty, Colors.Black, Colors.White);
+        menu.Children.Add(heading);
 
         AddNavigationButton(menu, "Startseite", "home");
         AddNavigationButton(menu, "Impressum", "impressum");
@@ -461,7 +463,9 @@ public sealed class AdminShell : Shell, IAppShellInitializer
         if (PermissionChecks.CanSearchMembers(context))
             AddMemberSearchGroup(menu);
 
-        FlyoutContent = new ScrollView { Content = menu };
+        var flyout = new ScrollView { Content = menu };
+        flyout.SetAppThemeColor(VisualElement.BackgroundColorProperty, Colors.White, Color.FromArgb("#202124"));
+        FlyoutContent = flyout;
     }
 
     private void AddNormalGroup(VerticalStackLayout menu, string id, string title, IEnumerable<(string Title, string Route, bool Visible)> entries)
@@ -472,13 +476,13 @@ public sealed class AdminShell : Shell, IAppShellInitializer
             Text = $"{(expanded ? "▾" : "▸")} {title}",
             HorizontalOptions = LayoutOptions.Start,
             BackgroundColor = Colors.Transparent,
-            TextColor = Colors.Black,
             HeightRequest = -1,
             MinimumHeightRequest = 0,
             CornerRadius = 0,
             BorderWidth = 0,
             Padding = new Thickness(8, 10)
         };
+        toggle.SetAppThemeColor(Button.TextColorProperty, Colors.Black, Colors.White);
         toggle.Clicked += (_, _) =>
         {
             _expandedNormalGroup = expanded ? null : id;
@@ -502,7 +506,9 @@ public sealed class AdminShell : Shell, IAppShellInitializer
         if (!hasMember)
             return;
 
-        menu.Children.Add(new Label { Text = $"Ausgewähltes Mitglied: {selectedMember!.DisplayName}", Margin = new Thickness(28, 0, 8, 4), TextColor = Colors.Gray, LineBreakMode = LineBreakMode.WordWrap });
+        var selectedLabel = new Label { Text = $"Ausgewähltes Mitglied: {selectedMember!.DisplayName}", Margin = new Thickness(28, 0, 8, 4), LineBreakMode = LineBreakMode.WordWrap };
+        selectedLabel.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#555555"), Colors.LightGray);
+        menu.Children.Add(selectedLabel);
 
         AddNavigationButton(menu, "Stammdaten", "memberdetails", 28, _memberDetailsItem?.IsVisible == true);
         AddNavigationButton(menu, "Dokumente", "member_documents", 28, _memberDocumentsItem?.IsVisible == true);
@@ -524,13 +530,13 @@ public sealed class AdminShell : Shell, IAppShellInitializer
             Text = title,
             HorizontalOptions = LayoutOptions.Start,
             BackgroundColor = Colors.Transparent,
-            TextColor = Colors.Black,
             HeightRequest = -1,
             MinimumHeightRequest = 0,
             CornerRadius = 0,
             BorderWidth = 0,
             Padding = new Thickness(8 + indent, 8, 8, 8)
         };
+        button.SetAppThemeColor(Button.TextColorProperty, Colors.Black, Colors.White);
         button.Clicked += (_, _) =>
         {
             ShellNavigationHelper.EnsureActiveShellItem(this, route);
