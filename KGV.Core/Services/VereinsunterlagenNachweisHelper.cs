@@ -2,6 +2,12 @@ using KGV.Core.Models;
 
 namespace KGV.Core.Services;
 
+public sealed class VereinsunterlagenStatusException : Exception
+{
+    public const string UserMessage = "Die Vereinsunterlagen konnten nicht eindeutig zugeordnet werden. Die Vorschau bleibt gesperrt. Bitte versuchen Sie es erneut oder wenden Sie sich an die Vereinsverwaltung (VU-01).";
+    public VereinsunterlagenStatusException() : base(UserMessage) { }
+}
+
 public static class VereinsunterlagenNachweisHelper
 {
     private static readonly IReadOnlyDictionary<string, string[]> Pflichtunterlagen = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -15,10 +21,25 @@ public static class VereinsunterlagenNachweisHelper
             ? required
             : throw new PreparedContractValidationException($"Für Vertragsart '{documentType}' sind keine Pflichtunterlagen definiert.");
 
-    public static IReadOnlyList<VereinsunterlagenNachweisSnapshotItem> CreateSnapshot(MitgliedVereinsdokumentStatus status, string documentType)
+    public static void ValidateStatus(MitgliedVereinsdokumentStatus status) => _ = IndexByCode(status);
+
+    private static Dictionary<string, MitgliedVereinsdokumentStatusRecord> IndexByCode(MitgliedVereinsdokumentStatus status)
     {
         ArgumentNullException.ThrowIfNull(status);
-        var byCode = status.Dokumente.ToDictionary(item => item.DokumenttypCode, StringComparer.OrdinalIgnoreCase);
+        var byCode = new Dictionary<string, MitgliedVereinsdokumentStatusRecord>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in status.Dokumente)
+        {
+            if (item is null || string.IsNullOrWhiteSpace(item.DokumenttypCode)
+                || item.Status is not ("bereitgestellt" or "fehlt" or "keine_aktuelle_fassung")
+                || !byCode.TryAdd(item.DokumenttypCode, item))
+                throw new VereinsunterlagenStatusException();
+        }
+        return byCode;
+    }
+
+    public static IReadOnlyList<VereinsunterlagenNachweisSnapshotItem> CreateSnapshot(MitgliedVereinsdokumentStatus status, string documentType)
+    {
+        var byCode = IndexByCode(status);
         var result = new List<VereinsunterlagenNachweisSnapshotItem>();
         foreach (var code in RequiredFor(documentType))
         {

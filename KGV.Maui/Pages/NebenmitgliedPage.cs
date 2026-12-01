@@ -1,6 +1,7 @@
 using KGV.Core.Interfaces;
 using KGV.Core.Models;
 using KGV.Maui.State;
+using KGV.Maui.Services.Diagnostics;
 using Microsoft.Maui;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
@@ -20,6 +21,7 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
     private readonly ISupabaseService _supabaseService;
     private readonly UserContextState _state;
     private readonly MemberContextState _memberContextState;
+    private readonly MemberSearchRefreshState _memberSearchRefreshState;
 
     private MitgliedRecord? _hauptmitglied;
     private MitgliedRecord? _neben;
@@ -46,11 +48,12 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
     private readonly Button _newButton;
     private readonly Button _saveButton;
 
-    public NebenmitgliedPage(ISupabaseService supabaseService, UserContextState state, MemberContextState memberContextState)
+    public NebenmitgliedPage(ISupabaseService supabaseService, UserContextState state, MemberContextState memberContextState, MemberSearchRefreshState memberSearchRefreshState)
     {
         _supabaseService = supabaseService;
         _state = state;
         _memberContextState = memberContextState;
+        _memberSearchRefreshState = memberSearchRefreshState;
 
         Title = "Nebenmitglied";
 
@@ -313,7 +316,8 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Fehler", ex.Message, "OK");
+            AppFileLog.Error(nameof(NebenmitgliedPage), $"NM-01: Speichern fehlgeschlagen ({ex.GetType().Name}; {ex.TargetSite?.Name}).");
+            await DisplayAlertAsync("Fehler", "Das Nebenmitglied konnte nicht vollständig gespeichert werden. Bitte prüfen Sie vor einem erneuten Versuch den aktuellen Stand (NM-01).", "OK");
         }
         finally
         {
@@ -405,12 +409,14 @@ public sealed class NebenmitgliedPage : ContentPage, IQueryAttributable
             _isCreateMode = false;
             _neben = created;
             _state.CurrentNebenMitgliedId = created.Id;
+            _memberSearchRefreshState.RequestReload();
             await DisplayAlertAsync("OK", "Nebenmitglied als Antragsteller angelegt. Bitte eigenen Mitgliedsantrag erstellen.", "OK");
             await LoadAsync();
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Fehler", ex.Message, "OK");
+            AppFileLog.Error(nameof(NebenmitgliedPage), $"NM-01: Speichern fehlgeschlagen ({ex.GetType().Name}; {ex.TargetSite?.Name}).");
+            await DisplayAlertAsync("Fehler", "Das Nebenmitglied konnte nicht vollständig gespeichert werden. Bitte prüfen Sie vor einem erneuten Versuch den aktuellen Stand (NM-01).", "OK");
         }
         finally
         {

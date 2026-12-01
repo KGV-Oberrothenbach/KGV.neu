@@ -3016,7 +3016,10 @@ namespace KGV.Infrastructure.Services
         {
             if (mitgliedId <= 0) throw new ArgumentOutOfRangeException(nameof(mitgliedId));
             var documents = await (await EnsureClientAsync()).Rpc<List<MitgliedVereinsdokumentStatusRecord>>("get_mitglied_vereinsdokument_status", new { p_mitglied_id = mitgliedId, p_stichtag = stichtag.ToString("yyyy-MM-dd") });
-            return new MitgliedVereinsdokumentStatus { Dokumente = documents ?? new List<MitgliedVereinsdokumentStatusRecord>() };
+            if (documents is null) throw new KGV.Core.Services.VereinsunterlagenStatusException();
+            var status = new MitgliedVereinsdokumentStatus { Dokumente = documents };
+            KGV.Core.Services.VereinsunterlagenNachweisHelper.ValidateStatus(status);
+            return status;
         }
 
         public async Task<List<MitgliedVereinsdokumentBereitstellungHistorieRecord>> GetMitgliedVereinsdokumentBereitstellungHistorieAsync(long mitgliedId)

@@ -3,6 +3,8 @@ using KGV.Core.Interfaces;
 using KGV.Core.Models;
 using KGV.Core.Security;
 using KGV.Maui.State;
+using KGV.Maui.Services.Diagnostics;
+using KGV.Core.Services;
 using Microsoft.Maui;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
@@ -146,8 +148,14 @@ internal sealed class MemberClubDocumentsSection : Border
 
     private static View CreateStatusView() { var item = new Label { LineBreakMode = LineBreakMode.WordWrap }; item.SetBinding(Label.TextProperty, nameof(StatusItem.Text)); return new Border { Stroke = Colors.LightGray, Padding = 8, Margin = new Thickness(0, 0, 0, 5), Content = item }; }
     private static View CreateHistoryView() { var item = new Label { LineBreakMode = LineBreakMode.WordWrap }; item.SetBinding(Label.TextProperty, nameof(HistoryItem.Text)); return new Border { Stroke = Colors.LightGray, Padding = 8, Margin = new Thickness(0, 0, 0, 5), Content = item }; }
-    private static string ToUserMessage(MitgliedVereinsunterlagenBereitstellungResult result) => result.DiagnosticCode switch { "DOCUMENT_FILE_MISSING" => "Mindestens eine ausgewählte Fassung hat keine hinterlegte PDF-Datei.", "DIGITAL_SEND_FAILED" => "Der Versand wurde vom Maildienst nicht bestätigt.", "DELIVERY_RECORD_FAILED" => "Die E-Mail wurde versandt, aber der Bereitstellungsnachweis konnte nicht gespeichert werden.", "AUTH_REQUIRED" or "AUTH" => "Für diese Bereitstellung fehlt die Berechtigung.", "VALIDATION" => "Die ausgewählten Dokumentfassungen sind ungültig.", _ => result.Message };
-    private static string ToUserMessage(Exception exception) => exception.Message.Contains("E-Mail", StringComparison.OrdinalIgnoreCase) ? "Für dieses Mitglied ist keine E-Mail-Adresse hinterlegt." : exception.Message.Contains("Berechtigung", StringComparison.OrdinalIgnoreCase) ? "Für diese Bereitstellung fehlt die Berechtigung." : exception.Message;
+    private static string ToUserMessage(MitgliedVereinsunterlagenBereitstellungResult result) => result.DiagnosticCode switch { "DOCUMENT_FILE_MISSING" => "Mindestens eine ausgewählte Fassung hat keine hinterlegte PDF-Datei.", "DIGITAL_SEND_FAILED" => "Der Versand wurde vom Maildienst nicht bestätigt.", "DELIVERY_RECORD_FAILED" => "Die E-Mail wurde versandt, aber der Bereitstellungsnachweis konnte nicht gespeichert werden.", "AUTH_REQUIRED" or "AUTH" => "Für diese Bereitstellung fehlt die Berechtigung.", "VALIDATION" => "Die ausgewählten Dokumentfassungen sind ungültig.", _ => "Die Bereitstellung konnte nicht abgeschlossen werden. Bitte prüfen Sie den Bereitstellungsstatus (VU-02)." };
+    private static string ToUserMessage(Exception exception)
+    {
+        AppFileLog.Error(nameof(MemberClubDocumentsSection), $"VU-03: Vereinsunterlagen fehlgeschlagen ({exception.GetType().Name}; {exception.TargetSite?.Name}).");
+        return exception is VereinsunterlagenStatusException
+            ? VereinsunterlagenStatusException.UserMessage
+            : "Die Vereinsunterlagen konnten nicht geladen oder bereitgestellt werden. Bitte prüfen Sie den aktuellen Status und Ihre Berechtigung (VU-03).";
+    }
 
     private sealed class StatusItem
     {

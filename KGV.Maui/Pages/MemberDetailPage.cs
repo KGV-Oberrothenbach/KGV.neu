@@ -538,7 +538,8 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Fehler", ex.Message, "OK");
+            AppFileLog.Error(nameof(MemberDetailPage), $"MD-01: Umwandlung fehlgeschlagen ({ex.GetType().Name}; {ex.TargetSite?.Name}).");
+            await DisplayAlertAsync("Fehler", "Das Nebenmitglied konnte nicht in ein Hauptmitglied umgewandelt werden (MD-01).", "OK");
             return;
         }
         finally
@@ -783,9 +784,15 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
             }
 
         }
+        catch (VereinsunterlagenStatusException)
+        {
+            AppFileLog.Error(nameof(MemberDetailPage), "VU-01: Ungültige Zuordnung der Vereinsunterlagen.");
+            await DisplayAlertAsync("Mitgliedsantrag", VereinsunterlagenStatusException.UserMessage, "OK");
+        }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Mitgliedsantrag", ex.Message, "OK");
+            AppFileLog.Error(nameof(MemberDetailPage), $"MA-01: Mitgliedsantrag fehlgeschlagen ({ex.GetType().Name}; {ex.TargetSite?.Name}).");
+            await DisplayAlertAsync("Mitgliedsantrag", "Der Mitgliedsantrag konnte nicht vorbereitet werden. Bitte prüfen Sie die Angaben und Vereinsunterlagen. Falls der Fehler erneut auftritt, wenden Sie sich an die Vereinsverwaltung (MA-01).", "OK");
         }
         finally
         {
@@ -813,7 +820,8 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
         }
         catch (InvalidOperationException ex)
         {
-            await DisplayAlertAsync("Mitgliedsantrag", ex.Message, "OK");
+            AppFileLog.Error(nameof(MemberDetailPage), $"MA-02: Beitragsvorschlag fehlgeschlagen ({ex.GetType().Name}; {ex.TargetSite?.Name}).");
+            await DisplayAlertAsync("Mitgliedsantrag", $"Für die Saison {DateTime.Today.Year} konnte kein gültiger Beitragsvorschlag ermittelt werden. Bitte prüfen Sie die Saisonverwaltung (MA-02).", "OK");
             return null;
         }
 
@@ -967,7 +975,7 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
         "DOCUMENT_FILE_MISSING" => "Mindestens eine ausgewählte Fassung hat keine hinterlegte PDF-Datei.",
         "DIGITAL_SEND_FAILED" => "Der Versand wurde vom Maildienst nicht bestätigt.",
         "DELIVERY_RECORD_FAILED" => "Die E-Mail wurde versandt, aber der Bereitstellungsnachweis konnte nicht gespeichert werden.",
-        _ => result.Message
+        _ => "Die Bereitstellung konnte nicht abgeschlossen werden. Bitte prüfen Sie den Bereitstellungsstatus (VU-02)."
     };
 
     private async Task<DigitalSignatureCapture?> CaptureMitgliedsantragSignatureAsync(DokumentUploadRequest previewUploadRequest, string unterschriftTitel, bool isLastSignature = true)
@@ -1086,7 +1094,8 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
             }
             catch (Exception ex)
             {
-                _statusLabel.Text = ex.Message;
+                AppFileLog.Error(nameof(MemberDetailPage), $"MD-02: Anlage fehlgeschlagen ({ex.GetType().Name}; {ex.TargetSite?.Name}).");
+                _statusLabel.Text = "Die Mitgliedsanlage konnte nicht vollständig abgeschlossen werden. Bitte prüfen Sie vor einem erneuten Versuch die Mitgliedersuche (MD-02).";
             }
             finally
             {
@@ -1161,7 +1170,8 @@ public sealed class MemberDetailPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Fehler", ex.Message, "OK");
+            AppFileLog.Error(nameof(MemberDetailPage), $"MD-03: Speichern fehlgeschlagen ({ex.GetType().Name}; {ex.TargetSite?.Name}).");
+            await DisplayAlertAsync("Fehler", "Die Stammdaten konnten nicht gespeichert werden. Bitte laden Sie die Angaben erneut (MD-03).", "OK");
         }
         finally
         {
