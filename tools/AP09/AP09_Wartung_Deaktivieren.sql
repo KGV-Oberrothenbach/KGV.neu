@@ -1,63 +1,24 @@
 begin;
-set local lock_timeout = '30s';
-set local statement_timeout = '10min';
-
+set local lock_timeout='30s';
+set local statement_timeout='10min';
 do $guard$
-declare
-  v_live integer;
-  v_write integer;
-  v_truncate integer;
 begin
-  if to_regnamespace('kgv_ap09_maintenance') is null then
-    raise exception 'AP09_MAINTENANCE_SCHEMA_MISSING';
-  end if;
-  if not exists (
-    select 1 from kgv_ap09_maintenance.state
-    where singleton and run_id = '__RUN_ID__' and project_ref = '__PROJECT_REF__'
-  ) then
-    raise exception 'AP09_MAINTENANCE_STATE_MISMATCH';
-  end if;
-
-  if exists (select 1 from pg_event_trigger where evtname = 'kgv_ap09_maintenance_ddl_guard') then
-    drop event trigger kgv_ap09_maintenance_ddl_guard;
-  end if;
-
-  select count(*) into v_live
-  from kgv_ap09_maintenance.guarded_relation g join pg_class c on c.oid = g.relation_oid;
-  select count(*) into v_write from pg_trigger
-  where tgfoid = 'kgv_ap09_maintenance.write_guard()'::regprocedure
-    and tgname = 'kgv_ap09_maintenance_write_guard' and not tgisinternal;
-  select count(*) into v_truncate from pg_trigger
-  where tgfoid = 'kgv_ap09_maintenance.truncate_guard()'::regprocedure
-    and tgname = 'kgv_ap09_maintenance_truncate_guard' and not tgisinternal;
-  if v_live = 0 or v_write <> v_live or v_truncate <> v_live then
-    raise exception 'AP09_MAINTENANCE_DEPENDENCY_MISMATCH';
-  end if;
-
-  if to_regclass('cron.job') is not null then
-    execute 'update cron.job set active = true where jobid in (select jobid from kgv_ap09_maintenance.suspended_cron_job)';
-  end if;
-end
-$guard$;
-
--- Some Supabase-managed auth/storage tables permit TRIGGER but are not owned by
--- the database login. Dropping our two owned functions with CASCADE removes only
--- triggers that depend on those exact functions and avoids changing table owners.
+  if to_regnamespace('kgv_ap09_maintenance') is null or not exists(select 1 from kgv_ap09_maintenance.state where singleton and run_id='__RUN_ID__' and project_ref='__PROJECT_REF__') then raise exception 'AP09_MAINTENANCE_STATE_MISMATCH'; end if;
+  if (select count(*) from supabase_migrations.schema_migrations)<>__EXPECTED_HISTORY__ or
+    (select md5(string_agg(version,',' order by version)) from supabase_migrations.schema_migrations) is distinct from (case __EXPECTED_HISTORY__ when 255 then '1e26e9b8a81757fee907547bf7d8f94f' when 317 then 'f89a4fbd4c0f5476cc364d13e4af90e5' else null end) then raise exception 'AP09_HISTORY_MISMATCH'; end if;
+  if not kgv_ap09_maintenance.trusted_operator(session_user) then raise exception 'AP09_OPERATOR_DENIED'; end if;
+  -- Only the two owned functions and their exact trigger dependencies are removed.
+  if exists(select 1 from pg_trigger where tgfoid='kgv_ap09_maintenance.write_guard()'::regprocedure and tgname<>'kgv_ap09_maintenance_write_guard' and not tgisinternal)
+     or exists(select 1 from pg_trigger where tgfoid='kgv_ap09_maintenance.truncate_guard()'::regprocedure and tgname<>'kgv_ap09_maintenance_truncate_guard' and not tgisinternal) then raise exception 'AP09_UNKNOWN_TRIGGER_DEPENDENCY'; end if;
+end $guard$;
+drop event trigger kgv_ap09_maintenance_ddl_guard;
 drop function kgv_ap09_maintenance.write_guard() cascade;
 drop function kgv_ap09_maintenance.truncate_guard() cascade;
-
-do $residue$
+do $cron$
 begin
-  if exists (
-    select 1 from pg_trigger
-    where tgname in ('kgv_ap09_maintenance_write_guard', 'kgv_ap09_maintenance_truncate_guard')
-      and not tgisinternal
-  ) then
-    raise exception 'AP09_MAINTENANCE_TRIGGER_RESIDUE';
-  end if;
-end
-$residue$;
-
+  if exists(select 1 from pg_trigger where tgname in ('kgv_ap09_maintenance_write_guard','kgv_ap09_maintenance_truncate_guard') and not tgisinternal) then raise exception 'AP09_TRIGGER_RESIDUE'; end if;
+  if to_regclass('cron.job') is not null then execute 'update cron.job set active=true where jobid in (select jobid from kgv_ap09_maintenance.suspended_cron_job)'; end if;
+end $cron$;
 drop schema kgv_ap09_maintenance cascade;
 select 'AP09_MAINTENANCE_DEACTIVATED_END' as marker;
 commit;

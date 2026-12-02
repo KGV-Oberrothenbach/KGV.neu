@@ -1,11 +1,12 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$ResultPath, [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId)
+param([Parameter(Mandatory)][string]$ResultPath, [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId, [ValidateSet('Schema','Frisch')][string]$Mode='Frisch')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $PSNativeCommandUseErrorActionPreference = $false
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$repo = 'C:\Programmieren\KGV\KGV.neu'
+$repo = $env:KGV_AP09_SOURCE_REPO
+if ([string]::IsNullOrWhiteSpace($repo)) { $repo='C:\Programmieren\KGV\KGV.neu' }
 $prod = 'itjcabiibuodkxayhvjq'
 $commit = 'f2dfae0e3a2872167259f56924e55fadbb770668'
 $expected = 'AP09BASE_255_1e26e9b8a81757fee907547bf7d8f94f_97_80_112_0_4_12_11_0_32_18_ad25fb3672904b38c756227817a2bca6_END'
@@ -154,14 +155,12 @@ try {
     if ($PSVersionTable.PSVersion.Major -lt 7 -or -not $IsWindows) { Stop-Probe 'Windows mit PowerShell 7 erforderlich.' }
     $version = Sb @('--version') 'CLI-Version'
     if ($version -notmatch '(?m)^\s*2\.121\.0\s*$') { Stop-Probe 'CLI-Version stimmt nicht.' }
-    if ((Native 'git' @('-C',$repo,'rev-parse','HEAD') 'Git-HEAD').Trim() -cne $commit -or
-        (Native 'git' @('-C',$repo,'branch','--show-current') 'Git-Branch').Trim() -cne 'main' -or
-        -not [string]::IsNullOrWhiteSpace((Native 'git' @('-C',$repo,'status','--porcelain=v1') 'Git-Status'))) { Stop-Probe 'Git-Ausgangsstand weicht ab.' }
+    $null=Native 'git' @('-C',$repo,'merge-base','--is-ancestor',$commit,'HEAD') 'Git-Quellcommit als Vorfahr'
     $origin = (Native 'git' @('-C',$repo,'remote','get-url','origin') 'Git-Remote').Trim()
     if ($origin -cnotmatch '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)KGV-Oberrothenbach/KGV\.neu(?:\.git)?/?$') { Stop-Probe 'Unerwartetes Git-Repository.' }
     $remote = (Native 'git' @('-C',$repo,'ls-remote','--exit-code','origin','refs/heads/main') 'GitHub-HEAD').Trim()
     if ($remote -notmatch ('^'+$commit+'\s+refs/heads/main$')) { Stop-Probe 'GitHub-main weicht ab.' }
-    Step 'Werkzeuge und fixierter Git-Stand' 'OK' @{cli='2.121.0';powershell=$PSVersionTable.PSVersion.ToString();gitClean=$true}
+    Step 'Werkzeuge und fixierter Git-Stand' 'OK' @{cli='2.121.0';powershell=$PSVersionTable.PSVersion.ToString();fixedSourceArchive=$true}
     $dockerAvailable = $false
     $dockerRunning = $false
     if (Get-Command docker -ErrorAction SilentlyContinue) {
@@ -192,7 +191,7 @@ try {
         $secrets = $null
     } catch { $failure=$true; Failed 'Secret-Namen' $_ }
     if (-not $dockerRunning) { Stop-Probe 'Docker-Server für CLI-Sicherungsprobe nicht verfügbar.' }
-    $private = Join-Path $env:LOCALAPPDATA ('KGV_AP09_FinalBackup_'+$RunId)
+    $private = Join-Path $env:LOCALAPPDATA ($(if ($Mode -ceq 'Schema') {'KGV_AP09_SchemaBackup_'} else {'KGV_AP09_FinalBackup_'})+$RunId)
     $method = Secure-Directory $private
     Add-Type -AssemblyName System.Security.Cryptography.ProtectedData
     $raw = Join-Path $private 'raw'
@@ -201,6 +200,34 @@ try {
     $encrypted = Join-Path $private 'encrypted'
     New-Item -ItemType Directory -Path $encrypted | Out-Null
     Step 'Geschützte lokale Ablage' 'OK' @{diskProtection=$method;privateAcl=$true;dpapiScope='CurrentUser';backupLeavesPc=$false}
+    $checkFile=Join-Path $stage 'backup-guard-state.sql'
+    $guardCheck=if($Mode -ceq 'Schema'){
+        "select case when to_regnamespace('kgv_ap09_maintenance') is null then 'AP09_SCHEMA_BACKUP_OK_END' else 'AP09_SCHEMA_BACKUP_FAIL_END' end as marker;"
+    }else{
+        "select case when exists(select 1 from kgv_ap09_maintenance.state where singleton and project_ref='$prod' and run_id='$RunId' and expected_history=255) then 'AP09_SCHEMA_BACKUP_OK_END' else 'AP09_SCHEMA_BACKUP_FAIL_END' end as marker;"
+    }
+    [IO.File]::WriteAllText($checkFile,$guardCheck,[Text.UTF8Encoding]::new($false))
+    $guardOut=Sb @('db','query','--linked','--yes','--file',$checkFile,'--output-format','json') 'Sicherung Wartungszustand'
+    if ($guardOut -notmatch 'AP09_SCHEMA_BACKUP_OK_END') { Stop-Probe 'Schema-/Datensicherung im falschen Wartungszustand.' }
+    if($Mode -ceq 'Frisch') {
+        $source=Join-Path $env:LOCALAPPDATA ('KGV_AP09_SchemaBackup_'+$RunId)
+        $m=Get-Content -LiteralPath (Join-Path $source 'Sicherungsmanifest.json') -Raw | ConvertFrom-Json -AsHashtable
+        $required=@('01-public-schema.sql','03-auth-schema.sql','05-storage-schema.sql','07-roles.sql','08-history-schema.sql','10-combined-schema.sql')
+        if($m.purpose -cne 'AP09_CLEAN_SCHEMA' -or $m.target -cne $prod -or $m.commit -cne $commit -or $m.runId -cne $RunId -or $m.files.Count -ne 6) {Stop-Probe 'Schema-Sicherung nicht dem Lauf zugeordnet.'}
+        foreach($n in $required){
+            $rows=@($m.files|Where-Object {$_['name'] -ceq $n});if($rows.Count -ne 1){Stop-Probe 'Schema-Datei fehlt.'};$r=$rows[0]
+            $from=Join-Path $source ('encrypted/'+$n+'.dpapi');$to=Join-Path $encrypted ($n+'.dpapi')
+            if((Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash.ToLowerInvariant() -cne $r.encryptedSha256){Stop-Probe 'Schema-Chiffrat abweichend.'}
+            $bytes=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($from),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+            try {
+                if($bytes.Length -ne [long]$r.bytes -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant() -cne $r.sha256 -or [Text.Encoding]::UTF8.GetString($bytes).Contains('kgv_ap09_maintenance')){Stop-Probe 'Sauberes Schema nicht verifiziert.'}
+                [IO.File]::Copy($from,$to,$false)
+                if((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash.ToLowerInvariant() -cne $r.encryptedSha256){Stop-Probe 'Schema-Kopie abweichend.'}
+                $localManifest.Add($r)
+            } finally {[Array]::Clear($bytes,0,$bytes.Length)}
+        }
+        Step 'Saubere Schema-Dateien desselben Laufs uebernommen' 'OK' @{files=6;runId=$RunId}
+    }
     $dumpHelp = Sb @('db','dump','--help') 'Dump-Hilfe'
     foreach ($flag in @('--linked','--schema','--file','--data-only','--use-copy','--role-only')) {
         if ($dumpHelp -notmatch [regex]::Escape($flag)) { Stop-Probe 'Erforderlicher Dump-Parameter fehlt.' }
@@ -216,6 +243,7 @@ try {
         @{name='08-history-schema.sql';args=@('--schema','supabase_migrations');counts=@{}},
         @{name='09-history-data.sql';args=@('--schema','supabase_migrations','--data-only','--use-copy');counts=@{schema_migrations=255};schema='supabase_migrations'}
     )
+    $dumpPlan=@($dumpPlan|Where-Object { if($Mode -ceq 'Schema'){ $_.name -match 'schema\.sql$|roles\.sql$' }else{$_.name -match 'data\.sql$'} })
     $dumpResults = [System.Collections.Generic.List[object]]::new()
     foreach ($entry in $dumpPlan) {
         try {
@@ -229,19 +257,21 @@ try {
                 $counts[$table] = @{expected=$entry.counts[$table];actual=$n}
                 if ($n -ne $entry.counts[$table]) { $countsOk=$false }
             }
+            if ($Mode -ceq 'Schema' -and [IO.File]::ReadAllText($f).Contains('kgv_ap09_maintenance')) { Stop-Probe 'Wartungsobjekt im Schema-Dump.' }
             Protect-File $f $entry.name (Join-Path $encrypted ($entry.name+'.dpapi'))
             $dumpResults.Add(@{name=$entry.name;encryptedVerified=$true;copyCounts=$counts;copyCountsOk=$countsOk})
             if (-not $countsOk) { $failure=$true }
             Write-Host ('DB-Sicherungsprobe: {0}/9' -f $dumpResults.Count)
         } catch { $failure=$true; Failed ('Dump '+$entry.name) $_; break }
     }
-    $dumpOk = $dumpResults.Count -eq 9 -and @($dumpResults | Where-Object { -not $_.copyCountsOk }).Count -eq 0
+    $dumpOk =  $dumpResults.Count -eq $(if($Mode -ceq 'Schema'){5}else{4}) -and @($dumpResults | Where-Object { -not $_.copyCountsOk }).Count -eq 0
     Step 'DB-Sicherungsprobe' $(if ($dumpOk) {'OK'} else {'TEILWEISE'}) @{files=@($dumpResults.ToArray());restoreTested=$false}
     if (-not $dumpOk) { Stop-Probe 'Datenbanksicherung unvollständig.' }
-    foreach ($entry in @(
+    $combinedPlan=@(
         @{name='10-combined-schema.sql';args=@('--schema','public,auth,storage,supabase_migrations')},
         @{name='11-combined-data.sql';args=@('--schema','public,auth,storage,supabase_migrations','--data-only','--use-copy')}
-    )) {
+    )
+    foreach($entry in @($combinedPlan|Where-Object { if($Mode -ceq 'Schema'){ $_.name -ceq '10-combined-schema.sql' }else{$_.name -ceq '11-combined-data.sql'} })) {
         Assert-Target
         $f=Join-Path $raw $entry.name
         $null=Sb (@('db','dump','--linked','--file',$f)+$entry.args) ('Lesende schemaübergreifende Sicherung '+$entry.name)
@@ -251,9 +281,13 @@ try {
                 if ((Copy-Count $f $c.schema $c.table) -ne $c.n) { Stop-Probe 'Schemaübergreifender Dump: Datensatzanzahl abweichend.' }
             }
         }
+        if ($Mode -ceq 'Schema' -and [IO.File]::ReadAllText($f).Contains('kgv_ap09_maintenance')) { Stop-Probe 'Wartungsobjekt im kombinierten Schema-Dump.' }
         Protect-File $f $entry.name (Join-Path $encrypted ($entry.name+'.dpapi'))
     }
-    Step 'Schemaübergreifende Zusatzsicherung' 'OK' @{files=2;restoreTested=$false}
+    Step 'Schemaübergreifende Zusatzsicherung' 'OK' @{files=1;restoreTested=$false}
+    if($Mode -ceq 'Schema'){
+        if($localManifest.Count -ne 6){Stop-Probe 'Sauberes Schema unvollstaendig.'}
+    }else{
     $storageResults = [System.Collections.Generic.List[object]]::new()
     try {
         $storage = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'AP09_Storage.tsv') -Delimiter "`t")
@@ -323,6 +357,8 @@ try {
     } catch { $failure=$true; Failed 'Storage-Download' $_ } finally { if ($null -ne $http) { $http.Dispose() }; $key=$null; $keys=$null; $keyText=$null }
     $storageOk = $storageResults.Count -eq 32 -and @($storageResults | Where-Object { -not $_.lengthOk -or -not $_.hashOk }).Count -eq 0
     Step 'Storage-Sicherungsprobe' $(if ($storageOk) {'OK'} else {'TEILWEISE'}) @{objects=@($storageResults.ToArray());restoreTested=$false}
+    if(-not $storageOk -or $localManifest.Count -ne 43){Stop-Probe 'DB-/Storage-Sicherung unvollstaendig.'}
+    }
 } catch { $failure=$true; Failed 'Abbruch der Sicherungsprobe' $_ }
 finally {
     if ($linked -and $baselineBefore) {
@@ -338,7 +374,7 @@ finally {
     }
     if ($null -ne $private -and (Test-Path -LiteralPath $private -PathType Container) -and $localManifest.Count -gt 0) {
         try {
-            @{purpose='AP09_FRESH_DB_STORAGE';target=$prod;commit=$commit;runId=$RunId;files=$localManifest.ToArray()} | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $private 'Sicherungsmanifest.json') -Encoding utf8
+            @{purpose=$(if($Mode -ceq 'Schema'){'AP09_CLEAN_SCHEMA'}else{'AP09_FRESH_DB_STORAGE'});target=$prod;commit=$commit;runId=$RunId;files=$localManifest.ToArray()} | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $private 'Sicherungsmanifest.json') -Encoding utf8
             Write-Host "Lokale verschlüsselte Probe: $private"
             Step 'Lokale verschlüsselte Dateien' 'INFO' @{count=$localManifest.Count;notInClipboard=$true;dpapiBoundToPcAndUser=$true}
         } catch { $failure=$true; Failed 'Lokales Sicherungsmanifest' $_ }
@@ -346,7 +382,7 @@ finally {
     if ($null -ne $stage -and (Test-Path -LiteralPath $stage -PathType Container)) {
         try { Remove-Item -LiteralPath $stage -Recurse -Force } catch { $failure=$true; Step 'Arbeitsordnerbereinigung' 'FEHLER' @{} }
     }
-    $report.status = if ($failure) {'PROBE_MIT_ABWEICHUNGEN'} else {'FRISCHE_DB_STORAGE_SICHERUNG_OK'}
+    $report.status = if ($failure) {'PROBE_MIT_ABWEICHUNGEN'} elseif($Mode -ceq 'Schema'){'SAUBERES_SCHEMA_GESICHERT'} else {'FRISCHE_DB_STORAGE_SICHERUNG_OK'}
     $report.finishedUtc = [DateTime]::UtcNow.ToString('o')
     $report | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath $ResultPath -Encoding utf8
 }

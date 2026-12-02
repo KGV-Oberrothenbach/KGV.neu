@@ -5,7 +5,8 @@ Set-StrictMode -Version Latest
 $PSNativeCommandUseErrorActionPreference = $false
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$repo = 'C:\Programmieren\KGV\KGV.neu'
+$repo = $env:KGV_AP09_SOURCE_REPO
+if ([string]::IsNullOrWhiteSpace($repo)) { $repo='C:\Programmieren\KGV\KGV.neu' }
 $prod = 'itjcabiibuodkxayhvjq'
 $commit = 'f2dfae0e3a2872167259f56924e55fadbb770668'
 $expected = 'AP09BASE_255_1e26e9b8a81757fee907547bf7d8f94f_97_80_112_0_4_12_11_0_32_18_ad25fb3672904b38c756227817a2bca6_END'
@@ -233,13 +234,11 @@ try {
     if (-not $IsWindows -or $PSVersionTable.PSVersion.Major -lt 7) { Stop-Probe 'Windows PowerShell 7 erforderlich.' }
     $version=Sb @('--version') 'CLI-Version'
     if ($version -notmatch '(?m)^\s*2\.121\.0\s*$') { Stop-Probe 'CLI-Version weicht ab.' }
-    if ((Native 'git' @('-C',$repo,'rev-parse','HEAD') 'Git-HEAD').Trim() -cne $commit -or
-        (Native 'git' @('-C',$repo,'branch','--show-current') 'Git-Branch').Trim() -cne 'main' -or
-        -not [string]::IsNullOrWhiteSpace((Native 'git' @('-C',$repo,'status','--porcelain=v1') 'Git-Status'))) { Stop-Probe 'Git-Ausgangsstand weicht ab.' }
+    $null=Native 'git' @('-C',$repo,'merge-base','--is-ancestor',$commit,'HEAD') 'Git-Quellcommit als Vorfahr'
     $origin=(Native 'git' @('-C',$repo,'remote','get-url','origin') 'Git-Origin').Trim()
     if ($origin -cnotmatch '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)KGV-Oberrothenbach/KGV\.neu(?:\.git)?/?$') { Stop-Probe 'Falsches Git-Repository.' }
     if ((Native 'git' @('-C',$repo,'ls-remote','--exit-code','origin','refs/heads/main') 'GitHub-HEAD').Trim() -notmatch ('^'+$commit+'\s+refs/heads/main$')) { Stop-Probe 'GitHub-main weicht ab.' }
-    Step 'Fixierter Git-Stand und CLI' 'OK' @{cli='2.121.0';gitClean=$true;commit=$commit}
+    Step 'Fixierter Git-Stand und CLI' 'OK' @{cli='2.121.0';fixedSourceArchive=$true;commit=$commit}
     $private=Join-Path $env:LOCALAPPDATA ($(if ($Mode -ceq 'Frisch') {'KGV_AP09_FinalComponents_'} else {'KGV_AP09_Components_'})+$RunId)
     $method=Secure-Directory $private
     Add-Type -AssemblyName System.Security.Cryptography.ProtectedData
@@ -348,11 +347,25 @@ try {
         $phase='Drive-Originaldateien – manuelle Sicherung'
         if ($Mode -ceq 'Frisch') {
             # Die Bestätigung ist eine Bediener-Erklärung, kein automatischer Dateinachweis.
-            $answer=Read-Host 'Aktuelle, geschützte und vollständige manuelle Drive-Sicherung aller 225 Referenzen geprüft? Exakt eingeben: DRIVE 225 GESICHERT'
+            # Verify readable bytes of the actual local backup and bind the digest to this run.
+            # File names/IDs are not correlated automatically; the operator confirms this separately.
+            $driveFolder=(Read-Host 'Aktuellen Ordner mit der manuellen Drive-Sicherung angeben').Trim().Trim('"')
+            if (-not (Test-Path -LiteralPath $driveFolder -PathType Container)) { Stop-Probe 'Drive-Sicherungsordner fehlt.' }
+            $driveFolder=[IO.Path]::GetFullPath($driveFolder)
+            $entries=@(Get-ChildItem -LiteralPath $driveFolder -File -Recurse -Force | Sort-Object FullName)
+            if ($entries.Count -lt 225) { Stop-Probe 'Drive-Sicherungsdateien unvollstaendig.' }
+            $inventory=@(foreach($entry in $entries) {
+                $before=$entry.Length
+                $digest=(Get-FileHash -LiteralPath $entry.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ((Get-Item -LiteralPath $entry.FullName).Length -ne $before) { Stop-Probe 'Drive-Datei waehrend Pruefung veraendert.' }
+                @{path=[IO.Path]::GetRelativePath($driveFolder,$entry.FullName);bytes=$before;sha256=$digest}
+            })
+            $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $inventory -Depth 5 -Compress)))).ToLowerInvariant()
+            $answer=Read-Host 'Alle 225 referenzierten Originale enthalten und getrennte, geschuetzte Drive-Kopie vorhanden? Exakt: DRIVE 225 GESICHERT'
             if ($answer -cne 'DRIVE 225 GESICHERT') { Stop-Probe 'Manuelle Drive-Sicherung nicht bestätigt.' }
-            Save-ProtectedJson @{mode='manual';operatorConfirmed=$true;required=225;automaticByteVerification=$false;confirmedUtc=[DateTime]::UtcNow.ToString('o');runId=$RunId} 'DriveManuell.json'
+            Save-ProtectedJson @{mode='manual';operatorConfirmed=$true;required=225;automaticReferenceMapping=$false;backupBytesRead=$true;backupFileCount=$inventory.Count;backupInventorySha256=$hash;inventory=$inventory;confirmedUtc=[DateTime]::UtcNow.ToString('o');runId=$RunId} 'DriveManuell.json'
             $driveOk=$true
-            Step $phase 'MANUELL_BESTAETIGT' @{operatorConfirmed=$true;required=225;automaticByteVerification=$false;downloaded=0}
+            Step $phase 'MANUELL_BESTAETIGT' @{operatorConfirmed=$true;required=225;backupFileCount=$inventory.Count;backupInventorySha256=$hash;automaticReferenceMapping=$false}
         } else {
             Step $phase 'MANUELL_OFFEN' @{operatorConfirmed=$false;required=225;automaticByteVerification=$false;downloaded=0;googleTokenRequired=$false}
         }
@@ -370,7 +383,13 @@ try {
             $tf=Join-Path $env:USERPROFILE '.supabase/access-token'
             if (Test-Path -LiteralPath $tf -PathType Leaf) { $managementToken=(Get-Content -LiteralPath $tf -Raw).Trim() }
         }
-        if ([string]::IsNullOrWhiteSpace($managementToken)) { $managementToken=Read-LocalToken 'Supabase: lokal verfügbaren LESE-Management-Token einfügen, Enter = überspringen' }
+        if ([string]::IsNullOrWhiteSpace($managementToken)) {
+            $tf=Join-Path $env:LOCALAPPDATA 'KGV/TestSecrets/supabase-management.secret'
+            if (Test-Path -LiteralPath $tf -PathType Leaf) {
+                $sec=(Get-Content -LiteralPath $tf -Raw).Trim() | ConvertTo-SecureString
+                try { $managementToken=[Net.NetworkCredential]::new('', $sec).Password } finally { $sec.Dispose() }
+            }
+        }
         if ([string]::IsNullOrWhiteSpace($managementToken)) { Step $phase 'BLOCKIERT' @{reason='CLI-Anmeldung vorhanden, aber kein lokal verfügbarer Management-API-Token.';secretsNotExported=$true} }
         elseif ($managementToken -cnotmatch '^[A-Za-z0-9_.-]{20,512}$') { Step $phase 'BLOCKIERT' @{reason='Management-Tokenformat nicht eindeutig.';secretsNotExported=$true} }
         else {

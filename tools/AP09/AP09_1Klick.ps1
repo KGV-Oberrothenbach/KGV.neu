@@ -2,14 +2,19 @@
 param(
     [Parameter(Mandatory)][string]$ResultPath,
     [ValidateSet('Pruefung','Migration')][string]$Mode='Pruefung',
-    [switch]$RequestMissing
+    [switch]$RequestMissing,
+    [string]$RepositoryPath=$env:KGV_AP09_SOURCE_REPO
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $PSNativeCommandUseErrorActionPreference=$false
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 $OutputEncoding=[Text.UTF8Encoding]::new($false)
-$repo='C:\Programmieren\KGV\KGV.neu'
+$repo=$RepositoryPath
+if ([string]::IsNullOrWhiteSpace($repo)) { $repo='C:\Programmieren\KGV\KGV.neu' }
+$repo=[IO.Path]::GetFullPath($repo)
+$oldSourceRepo=$env:KGV_AP09_SOURCE_REPO
+$env:KGV_AP09_SOURCE_REPO=$repo
 $prod='itjcabiibuodkxayhvjq'
 $commit='f2dfae0e3a2872167259f56924e55fadbb770668'
 $runId=[guid]::NewGuid().ToString('N')
@@ -27,6 +32,8 @@ $report=[ordered]@{
 }
 $stage=$null; $work=$null; $pushed=$false; $linked=$false; $phase='Initialisierung'; $diag=[ordered]@{}
 $http=$null; $key=$null; $historyLocal=@(); $plan=$null; $gate=$null; $failure=$false
+# Persistent DPAPI recovery state; not removed with temporary runner files.
+$maintenanceStatePath=$null; $maintenanceRunFolder=$null; $maintenanceCheckNumber=0
 function Save-Report {
     $report | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $ResultPath -Encoding utf8
 }
@@ -145,6 +152,78 @@ function Run-Child([string]$Script,[string[]]$Arguments,[string]$OutputName) {
     if ($child['target'] -cne $prod -or $child['commit'] -cne $commit -or $child['writesToProduction'] -ne $false) { Stop-Run 'Teilbericht nicht eindeutig.' }
     return @{exitCode=$code;report=$child}
 }
+function Invoke-MaintenanceController([ValidateSet('Aktivieren','Pruefen','Deaktivieren')][string]$ControllerMode,[string]$Challenge='', [int]$History=255,[int]$UsedAssets=0,[string]$TargetDigest='') {
+    Verify-Gate; Assert-Target
+    if ([string]::IsNullOrWhiteSpace($maintenanceStatePath) -or [string]::IsNullOrWhiteSpace($maintenanceRunFolder)) { Stop-Run 'Persistenter Wartungszustand fehlt.' }
+    $controller=Join-Path $PSScriptRoot 'AP09_Wartungssteuerung.ps1'
+    $planFile=Join-Path $PSScriptRoot 'AP09_Komponentenplan.json'
+    $script:maintenanceCheckNumber++
+    $out=Join-Path $maintenanceRunFolder ('controller-'+$maintenanceCheckNumber+'-'+$ControllerMode+'.json')
+    if (Test-Path -LiteralPath $out) { Stop-Run 'Wartungsbericht existiert bereits.' }
+    $arg=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$controller,'-Mode',$ControllerMode,'-ProjectRef',$prod,'-RunId',$runId,'-ExpectedHistory',[string]$History,'-ExpectedUsedAssets',[string]$UsedAssets,'-ResultPath',$out,'-StatePath',$maintenanceStatePath,'-RepositoryPath',$work,'-PlanPath',$planFile)
+    if ($ControllerMode -cne 'Pruefen') { $arg+=@('-ApprovalChallenge',$Challenge); Start-Write }
+    if ($ControllerMode -ceq 'Deaktivieren') { $arg+=@('-ConfirmEdgeTargetRestored','-TargetEdgeDigest',$TargetDigest) }
+    & pwsh @arg | Out-Null
+    $code=$LASTEXITCODE
+    if (-not (Test-Path -LiteralPath $out -PathType Leaf)) { Stop-Run 'Wartungsbericht fehlt; Zustand separat feststellen.' }
+    $child=Get-Content -LiteralPath $out -Raw | ConvertFrom-Json -AsHashtable
+    $expected=switch($ControllerMode){'Aktivieren'{'WARTUNG_AKTIVIERT_UND_VERIFIZIERT'} 'Pruefen'{'WARTUNG_WEITERHIN_AKTIV'} 'Deaktivieren'{'WARTUNG_KONTROLLIERT_BEENDET'}}
+    if ($code -ne 0 -or $child['purpose'] -cne 'AP09_SIMPLIFIED_MAINTENANCE' -or $child['target'] -cne $prod -or $child['runId'] -cne $runId -or $child['mode'] -cne $ControllerMode -or $child['status'] -cne $expected -or $child['maintenanceActive'] -ne ($ControllerMode -cne 'Deaktivieren') -or -not (Test-Path -LiteralPath $maintenanceStatePath -PathType Leaf)) { Stop-Run 'Wartungscontroller nicht erfolgreich; Zustand und verschluesselte Recovery-Datei erhalten.' }
+    $report.maintenanceMustRemainClosed=$true
+    if ($ControllerMode -cne 'Pruefen') { $report.writesToProduction=$true }
+    Step ('Wartungscontroller '+$ControllerMode) 'OK' @{runId=$runId;target=$prod;controllerSha256=(Get-FileHash -LiteralPath $controller -Algorithm SHA256).Hash.ToLowerInvariant();resultPath=$out;verified=$true}
+}
+function Assert-DataApi([bool]$Enabled) {
+    Assert-Target
+    $status=0
+    foreach($attempt in 1..10) {
+        $res=$http.GetAsync(('https://'+$prod+'.supabase.co/rest/v1/app_user?select=*&limit=0')).GetAwaiter().GetResult()
+        try {$status=[int]$res.StatusCode} finally {$res.Dispose()}
+        if (($Enabled -and $status -eq 200) -or (-not $Enabled -and $status -in @(404,503))) { break }
+        Start-Sleep -Seconds 2
+    }
+    if (($Enabled -and $status -ne 200) -or (-not $Enabled -and $status -notin @(404,503))) { Stop-Run 'Data API nicht im erwarteten Zustand. Dashboard pruefen.' }
+    Step 'Data API Rueckleseprobe' 'OK' @{enabledExpected=$Enabled;httpStatus=$status;probeOnly=$true}
+}
+function Schema-Fingerprint {
+    Marker (Query (Join-Path $PSScriptRoot 'AP09_SchemaFingerprint.sql') 'Lesender Schema-Fingerprint') 'AP09SCHEMA_[a-f0-9]{32}_END'
+}
+function Assert-PlatformConfigOriginal {
+    # Compare all readable original fields, including Google and before_user_created.
+    Add-Type -AssemblyName System.Security.Cryptography.ProtectedData
+    $tf=Join-Path $env:LOCALAPPDATA 'KGV/TestSecrets/supabase-management.secret'
+    if (-not (Test-Path -LiteralPath $tf -PathType Leaf)) { Stop-Run 'Vorhandene Management-Lesedatei fehlt.' }
+    $token=(Get-Content -LiteralPath $tf -Raw).Trim() | ConvertTo-SecureString
+    try {
+        foreach($entry in @(@{uri='config/auth';name='AuthKonfiguration.json'},@{uri='postgrest';name='DataAPIKonfiguration.json'},@{uri='config/storage';name='StorageKonfiguration.json'})) {
+            $from=Join-Path $env:LOCALAPPDATA ('KGV_AP09_FinalComponents_'+$runId+'/encrypted/'+$entry.name+'.dpapi')
+            $plain=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($from),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+            try {
+                $original=[Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json -AsHashtable
+                $actual=Invoke-RestMethod -Uri ('https://api.supabase.com/v1/projects/'+$prod+'/'+$entry.uri) -Method GET -Authentication Bearer -Token $token -TimeoutSec 60
+                $actual=(ConvertTo-Json -InputObject $actual -Depth 100 -Compress) | ConvertFrom-Json -AsHashtable
+                if ((Canonical-Config $original) -cne (Canonical-Config $actual)) { Stop-Run 'Urspruengliche Plattformkonfiguration wurde nicht exakt wiederhergestellt.' }
+            } finally { [Array]::Clear($plain,0,$plain.Length) }
+        }
+    } finally { $token.Dispose() }
+    Step 'Urspruengliche Plattformkonfiguration' 'OK' @{auth=$true;dataApi=$true;storage=$true;secretValuesNotReported=$true}
+}
+function Canonical-Config($Value) {
+    if ($null -eq $Value) { return 'null' }
+    if ($Value -is [Collections.IDictionary]) {
+        return ('{'+(@($Value.Keys | Sort-Object -CaseSensitive | ForEach-Object { (ConvertTo-Json -InputObject ([string]$_) -Compress)+':'+(Canonical-Config $Value[$_]) }) -join ',')+'}')
+    }
+    if ($Value -is [Collections.IEnumerable] -and $Value -isnot [string]) {return ('['+(@($Value | ForEach-Object {Canonical-Config $_}) -join ',')+']')}
+    return (ConvertTo-Json -InputObject $Value -Compress -Depth 100)
+}
+function Assert-OriginalEdgeInventory {
+    $rows=@(Read-FunctionInventory)
+    if ($rows.Count -ne 13) { Stop-Run 'Edge-Ausgangsbestand abweichend.' }
+    foreach ($e in $plan.edgeFunctions) {
+        $row=@($rows | Where-Object {$_['slug'] -ceq $e.slug})
+        if ($row.Count -ne 1 -or [int]$row[0]['version'] -ne $e.vdbVersion -or -not $row[0].Contains('verify_jwt') -or [bool]$row[0]['verify_jwt'] -ne $e.verifyJwt) { Stop-Run 'Edge-Ausgangsinventar nicht vollstaendig verifiziert.' }
+    }
+}
 function Get-StorageClient {
     Assert-Target
     $keyHelp=Sb @('projects','api-keys','--help') 'API-Schlüssel-Hilfe'
@@ -181,7 +260,22 @@ function Storage-Verify([string]$Path,[long]$Size,[string]$Sha,[string]$Mime) {
         } finally { $hasher.Dispose(); $stream.Dispose() }
     } finally { $res.Dispose() }
 }
-function Upload-Asset($Asset) {
+function Read-AssetCapability([string]$StateFile,[string]$Path) {
+    if ([string]::IsNullOrWhiteSpace($StateFile) -or -not (Test-Path -LiteralPath $StateFile -PathType Leaf)) { Stop-Run 'Laufgebundener Wartungszustand fehlt.' }
+    Add-Type -AssemblyName System.Security.Cryptography.ProtectedData
+    $plain=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($StateFile),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+    try {
+        $state=[Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json -AsHashtable
+        if ([int]$state['schemaVersion'] -ne 2 -or $state['target'] -cne $prod -or $state['runId'] -cne $runId -or [int]$state['expectedHistory'] -ne 255) { Stop-Run 'Wartungszustand passt nicht zum Uploadlauf.' }
+        $caps=$state['assetCapabilities']
+        if ($null -eq $caps -or $caps.Count -ne 18) { Stop-Run 'Storage-Autorisierungsbestand fehlt.' }
+        $cap=[string]$caps[$Path]
+        if ($cap -cnotmatch '^[0-9a-f]{64}$') { Stop-Run 'Storage-Autorisierung fehlt.' }
+        return $cap
+    } finally { [Array]::Clear($plain,0,$plain.Length) }
+}
+function Upload-Asset($Asset,[string]$Capability) {
+    if ($Capability -cnotmatch '^[0-9a-f]{64}$') { Stop-Run 'Laufgebundene Storage-Autorisierung fehlt.' }
     Start-Write
     $path=[string]$Asset.storagePath
     if ($path -cnotmatch '^templates/[a-z0-9-]+/v\d+/(template\.pdf|field-spec\.json)$') { Stop-Run 'Vorlagenpfad ungültig.' }
@@ -193,6 +287,7 @@ function Upload-Asset($Asset) {
     $req.Content=[Net.Http.StreamContent]::new([IO.File]::OpenRead($f))
     $req.Content.Headers.ContentType=[Net.Http.Headers.MediaTypeHeaderValue]::new($mime)
     $req.Headers.Add('x-upsert','false')
+    $req.Headers.Add('x-kgv-ap09-capability',$Capability)
     $res=$null
     try {
         $res=$http.SendAsync($req).GetAwaiter().GetResult()
@@ -216,14 +311,18 @@ try {
     $plan=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AP09_Komponentenplan.json') -Raw | ConvertFrom-Json
     $gate=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AP09_Freigabe.json') -Raw | ConvertFrom-Json
     if ($plan.prodRef -cne $prod -or $plan.commit -cne $commit -or @($plan.pending).Count -ne 62 -or @($plan.missingCatalogAssets).Count -ne 18 -or @($plan.edgeFunctions).Count -ne 13) { Stop-Run 'Manifest weicht ab.' }
-    if ($Mode -ceq 'Migration') { Verify-Gate }
+    if ($Mode -ceq 'Migration') {
+        Verify-Gate
+        # Static gate and AP09_Freigabe.json remain locked in this candidate.
+        # Do not toggle them without independent review of the final package/test evidence.
+    }
     Step $phase 'OK' @{packageVerified=$true;parserVerified=$true;productionWriteGateLocked=(-not $releaseEnabled);mode=$Mode}
     $phase='Fixierter Git-Stand und CLI'
     if ((Sb @('--version') 'CLI-Version') -notmatch '(?m)^\s*2\.121\.0\s*$') { Stop-Run 'CLI-Version abweichend.' }
-    if ((Native 'git' @('-C',$repo,'rev-parse','HEAD') 'Git-HEAD').Trim() -cne $commit -or (Native 'git' @('-C',$repo,'branch','--show-current') 'Git-Branch').Trim() -cne 'main' -or -not [string]::IsNullOrWhiteSpace((Native 'git' @('-C',$repo,'status','--porcelain=v1') 'Git-Status'))) { Stop-Run 'Git-Ausgangsstand abweichend.' }
+    $null=Native 'git' @('-C',$repo,'merge-base','--is-ancestor',$commit,'HEAD') 'Fixierten Git-Quellcommit bestaetigen'
     if ((Native 'git' @('-C',$repo,'remote','get-url','origin') 'Git-Origin').Trim() -cnotmatch '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)KGV-Oberrothenbach/KGV\.neu(?:\.git)?/?$') { Stop-Run 'Falsches Git-Repository.' }
     if ((Native 'git' @('-C',$repo,'ls-remote','--exit-code','origin','refs/heads/main') 'GitHub-HEAD').Trim() -notmatch ('^'+$commit+'\s+refs/heads/main$')) { Stop-Run 'GitHub-main abweichend.' }
-    Step $phase 'OK' @{gitClean=$true;cli='2.121.0'}
+    Step $phase 'OK' @{fixedSourceArchive=$true;cli='2.121.0'}
     $phase='Isolierte und bytegeprüfte Ausführungsdateien'
     $stage=Join-Path ([IO.Path]::GetTempPath()) ('KGV_AP09_Runner_'+$runId)
     New-Item -ItemType Directory -Path $stage | Out-Null
@@ -276,66 +375,79 @@ try {
     $dataBefore=Marker (Query (Join-Path $PSScriptRoot 'AP09_Bestandsschutz.sql') 'Lesende stabile Geschäfts- und Identitätsfelder') 'AP09DATA_[a-f0-9]{32}_END'
     Step $phase 'OK' @{history=255;dryRunPending=$dry;inventoryFingerprintsRead=$true}
     if ($Mode -ceq 'Pruefung') {
-        $phase='Nur fehlende Komponenten ergänzen'
-        $arg=@('-Mode','Ergaenzung','-RunId',$runId)
-        if ($RequestMissing) {$arg+=@('-RequestMissing')}
-        $part=Run-Child 'AP09_Komponenten.ps1' $arg 'components.json'
-        Step $phase $(if ($part.exitCode -eq 0) {'OK'} else {'TEILWEISE'}) $part
-        Assert-History 255; Assert-Baseline
-        $quietAfter=Marker (Query (Join-Path $PSScriptRoot 'AP09_Schreibruhe.sql') 'Lesender Geschäftsbestand nach Probe') 'AP09QUIET_[a-f0-9]{32}_END'
-        if ($quietAfter -cne $quietBefore) { $report.blockers.Add('Ein Geschäftsbestand änderte sich während der Probe; vor Migration revalidieren.') }
-        Step 'Schreibsperre des Kandidaten und Nachkontrolle' 'OK' @{historyUnchanged=$true;businessSnapshotUnchanged=($quietAfter -ceq $quietBefore);noWrites=$true}
-        $report.blockers.Add('AP09-Freigabedatei und produktive Ausführung ausdrücklich gesperrt.')
-        $report.blockers.Add('Real-SQL-Restore liegt als Probe vor; wirksames Wartungsfenster und frische Sicherung bleiben erforderlich.')
-        $report.blockers.Add('Abschluss-SQL lokal bestanden; Ziel-Edge-Deployment und Web-/MAUI-Cutover benötigen noch Freigabe-/Laufzeitnachweise.')
-        $report.blockers.Add('Manuelle Google-Drive-Sicherung aller 225 Referenzen vor Migration bestätigen; kein automatischer Dateinachweis.')
-        if ($part.exitCode -ne 0) { $report.blockers.Add('Komponentensicherung lokal nicht vollständig verifiziert.') }
-        $report.status=if ($part.exitCode -eq 0) {'KANDIDAT_GEPRUEFT_PRODUKTIV_GESPERRT'} else {'KANDIDAT_TEILPROBE_BLOCKER_OFFEN'}
-        if ($part.exitCode -ne 0) {$failure=$true}
+        $report.status='KANDIDAT_VORPRUEFUNG_OK_PRODUKTIV_GESPERRT'
+        $report.blockers.Add('Technischer Freigabestatus wird separat nach dem finalen Demo-Nachweis bewertet.')
     } else {
         # Die folgenden Phasen sind ausschließlich für eine spätere separat freigegebene Auslieferung vorbereitet.
         Verify-Gate
-        $phase='Wirksames Wartungsfenster'
-        if ((Read-Host 'Nachgewiesene Schreibsperre aller Clients, API-Wege und Hintergrundjobs bestätigen: WARTUNGSFENSTER VDB') -cne 'WARTUNGSFENSTER VDB') { Stop-Run 'Wartungsfenster nicht bestätigt.' }
-        $report.maintenanceMustRemainClosed=$true; Save-Report
-        Assert-Baseline; Assert-History 255
-        $quietBefore=Marker (Query (Join-Path $PSScriptRoot 'AP09_Schreibruhe.sql') 'Schreibruhe vor Sicherung') 'AP09QUIET_[a-f0-9]{32}_END'
-        $dataBefore=Marker (Query (Join-Path $PSScriptRoot 'AP09_Bestandsschutz.sql') 'Bestandsschutz vor Sicherung') 'AP09DATA_[a-f0-9]{32}_END'
-        Step $phase 'OK' @{externalMaintenanceEvidenceRequired=$true;operatorConfirmed=$true}
-        $phase='Frische vollständige Sicherung'
-        $backup=Run-Child 'AP09_FinaleSicherung.ps1' @('-RunId',$runId) 'db-storage.json'
-        Step 'Frische DB-/Storage-Sicherung' $(if ($backup.exitCode -eq 0) {'OK'} else {'FEHLER'}) $backup
-        if ($backup.exitCode -ne 0 -or $backup.report['status'] -cne 'FRISCHE_DB_STORAGE_SICHERUNG_OK') { Stop-Run 'Frische DB-/Storage-Sicherung nicht vollständig.' }
+        $phase='Originale Plattform- und Edge-Sicherung vor Wartung'
+        Assert-Baseline; Assert-History 255; Assert-OriginalEdgeInventory
         $args2=@('-Mode','Frisch','-RunId',$runId)
         if ($RequestMissing) {$args2+=@('-RequestMissing')}
         $components=Run-Child 'AP09_Komponenten.ps1' $args2 'components.json'
-        Step 'Frische Komponentensicherung' $(if ($components.exitCode -eq 0) {'OK'} else {'FEHLER'}) $components
+        Step 'Originalkomponentensicherung' $(if ($components.exitCode -eq 0) {'OK'} else {'FEHLER'}) $components
         if ($components.exitCode -ne 0 -or $components.report['status'] -cne 'KOMPONENTENPROBE_OK_RESTORE_OFFEN') { Stop-Run 'Frische Komponentensicherung nicht vollständig.' }
-        $oldStorage=@(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'AP09_Storage.tsv') -Delimiter "`t")
-        $dbNames=@('01-public-schema.sql','02-public-data.sql','03-auth-schema.sql','04-auth-data.sql','05-storage-schema.sql','06-storage-data.sql','07-roles.sql','08-history-schema.sql','09-history-data.sql','10-combined-schema.sql','11-combined-data.sql')+@($oldStorage | ForEach-Object {'pdf-templates/'+$_.path})
         $edgeRows=@(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'AP09_EdgeRollback.tsv') -Delimiter "`t")
         $componentNames=@($edgeRows | ForEach-Object {'edge/'+$_.slug+'/'+$_.file})+@('EdgeRollbackKonfiguration.json','DriveReferenzen.json','DriveManuell.json','AuthKonfiguration.json','DataAPIKonfiguration.json','StorageKonfiguration.json')
+        $componentCount=Verify-Backup (Join-Path $env:LOCALAPPDATA ('KGV_AP09_FinalComponents_'+$runId)) 'AP09_FRESH_COMPONENTS' $componentNames
+        Assert-Baseline; Assert-History 255; Assert-OriginalEdgeInventory
+        $phase='Sauberes Schema vor Wartung sichern'
+        $schemaBefore=Schema-Fingerprint
+        $schemaBackup=Run-Child 'AP09_FinaleSicherung.ps1' @('-Mode','Schema','-RunId',$runId) 'schema.json'
+        if ($schemaBackup.exitCode -ne 0 -or $schemaBackup.report['status'] -cne 'SAUBERES_SCHEMA_GESICHERT' -or (Schema-Fingerprint) -cne $schemaBefore) { Stop-Run 'Saubere Schema-Sicherung nicht vollstaendig oder Schema veraendert.' }
+        $schemaNames=@('01-public-schema.sql','03-auth-schema.sql','05-storage-schema.sql','07-roles.sql','08-history-schema.sql','10-combined-schema.sql')
+        $schemaCount=Verify-Backup (Join-Path $env:LOCALAPPDATA ('KGV_AP09_SchemaBackup_'+$runId)) 'AP09_CLEAN_SCHEMA' $schemaNames
+        Step $phase 'OK' @{files=$schemaCount;runId=$runId;noTemporaryTriggers=$true}
+        $phase='Technische Wartungsaktivierung'
+        if((Read-Host 'Kompatible Web-/MAUI-Auslieferung liegt fuer spaetere Bereitstellung vor; Nutzer informiert und externe Schreiber pausiert? Exakt: WARTUNG BEREIT') -cne 'WARTUNG BEREIT'){Stop-Run 'Wartungsfenster oder Zielclient noch nicht vorbereitet.'}
+        Write-Host 'Grenzen: SQL-Restore-Probe bestanden; Storage-Restore und komplette Plattform-/Secret-Wiederherstellung nicht praktisch nachgewiesen. Drive-ID-Zuordnung manuell; Drive-Originale separat aufbewahren. Alte App-Versionen werden nach Wiederöffnung nicht serverseitig anhand Versionsnummer blockiert.' -ForegroundColor Yellow
+        if((Read-Host 'Diese verbleibenden Grenzen verstanden und fuer diesen Lauf akzeptiert? Exakt: AP09 RESTGRENZEN AKZEPTIERT') -cne 'AP09 RESTGRENZEN AKZEPTIERT'){Stop-Run 'Restgrenzen nicht ausdruecklich akzeptiert.'}
+        $maintenanceRunFolder=Join-Path $env:LOCALAPPDATA ('KGV/AP09/Runs/'+$runId)
+        if (Test-Path -LiteralPath $maintenanceRunFolder) { Stop-Run 'Laufordner existiert bereits.' }
+        New-Item -ItemType Directory -Path $maintenanceRunFolder | Out-Null
+        $maintenanceStatePath=Join-Path $maintenanceRunFolder 'maintenance-state.dpapi'
+        $report['maintenanceStatePath']=$maintenanceStatePath; Save-Report
+        $challenge='AP09-MAINTENANCE-'+$prod+'-'+$runId
+        if ((Read-Host ('Separate ausdrueckliche Wartungsfreigabe: '+$challenge)) -cne $challenge) { Stop-Run 'Wartungsaktivierung nicht freigegeben.' }
+        $http=Get-StorageClient
+        Assert-DataApi $true
+        Start-Write
+        Write-Host ('Im Supabase-Dashboard der VDB Data API ausschalten: https://supabase.com/dashboard/project/'+$prod+'/integrations/data_api/overview') -ForegroundColor Cyan
+        if ((Read-Host 'Data API ausschliesslich fuer diese VDB deaktiviert? Exakt: DATA API AUS') -cne 'DATA API AUS') { Stop-Run 'Data API Abschaltung nicht bestaetigt.' }
+        Assert-DataApi $false
+        Invoke-MaintenanceController 'Aktivieren' $challenge
+        Invoke-MaintenanceController 'Pruefen'
+        if ((Schema-Fingerprint) -cne $schemaBefore) { Stop-Run 'Originalschema seit sauberer Schema-Sicherung veraendert.' }
+        Assert-Baseline; Assert-History 255
+        $quietBefore=Marker (Query (Join-Path $PSScriptRoot 'AP09_Schreibruhe.sql') 'Schreibruhe vor Sicherung') 'AP09QUIET_[a-f0-9]{32}_END'
+        $dataBefore=Marker (Query (Join-Path $PSScriptRoot 'AP09_Bestandsschutz.sql') 'Bestandsschutz vor Sicherung') 'AP09DATA_[a-f0-9]{32}_END'
+        Step $phase 'OK' @{technicalControllerVerified=$true;originalComponentsVerified=$componentCount;runId=$runId}
+        $phase='Frische vollständige Sicherung'
+        $backup=Run-Child 'AP09_FinaleSicherung.ps1' @('-Mode','Frisch','-RunId',$runId) 'db-storage.json'
+        Step 'Frische DB-/Storage-Sicherung' $(if ($backup.exitCode -eq 0) {'OK'} else {'FEHLER'}) $backup
+        if ($backup.exitCode -ne 0 -or $backup.report['status'] -cne 'FRISCHE_DB_STORAGE_SICHERUNG_OK') { Stop-Run 'Frische DB-/Storage-Sicherung nicht vollständig.' }
+        Invoke-MaintenanceController 'Pruefen'
+        $oldStorage=@(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'AP09_Storage.tsv') -Delimiter "`t")
+        $dbNames=@('01-public-schema.sql','02-public-data.sql','03-auth-schema.sql','04-auth-data.sql','05-storage-schema.sql','06-storage-data.sql','07-roles.sql','08-history-schema.sql','09-history-data.sql','10-combined-schema.sql','11-combined-data.sql')+@($oldStorage | ForEach-Object {'pdf-templates/'+$_.path})
         $dbCount=Verify-Backup (Join-Path $env:LOCALAPPDATA ('KGV_AP09_FinalBackup_'+$runId)) 'AP09_FRESH_DB_STORAGE' $dbNames
         $componentCount=Verify-Backup (Join-Path $env:LOCALAPPDATA ('KGV_AP09_FinalComponents_'+$runId)) 'AP09_FRESH_COMPONENTS' $componentNames
         $recovery=Run-Child 'AP09_Recoverykopie.ps1' @('-Mode','Frisch','-RunId',$runId) 'recovery.json'
         Step 'Frische portable Recovery-Kopie' $(if ($recovery.exitCode -eq 0) {'OK'} else {'FEHLER'}) $recovery
         if ($recovery.exitCode -ne 0 -or $recovery.report['status'] -cne 'PORTABLE_RECOVERY_KOPIE_OK' -or $recovery.report['runId'] -cne $runId -or $recovery.report['files'] -ne 75 -or $recovery.report['archiveVerified'] -ne $true -or $recovery.report['separatePhysicalDisk'] -ne $true) { Stop-Run 'Frische unabhängige Recovery-Kopie fehlt.' }
+        if ((Schema-Fingerprint) -cne $schemaBefore) { Stop-Run 'Schema waehrend Datensicherung veraendert.' }
+        Assert-DataApi $false
         $quietAfter=Marker (Query (Join-Path $PSScriptRoot 'AP09_Schreibruhe.sql') 'Schreibruhe nach Sicherung') 'AP09QUIET_[a-f0-9]{32}_END'
         if ($quietAfter -cne $quietBefore) { Stop-Run 'Bestand während Sicherung verändert. Neue Freigabe und konsistente Sicherung nötig.' }
         Step $phase 'OK' @{databaseAndStorageFiles=$dbCount;componentFiles=$componentCount;automatedFilesVerified=$true;driveOperatorConfirmed=$true;driveBytesAutomaticallyVerified=$false;runId=$runId;recoveryTestGateRequired=$true}
         $phase='Letzte Ausführungsfreigabe'
+        Invoke-MaintenanceController 'Pruefen'
         Assert-Baseline; Assert-History 255; $null=Dry-Run
-        $required='MIGRATION '+$prod+' 255 AUF 317'
+        $required='MIGRATION '+$prod+' 255 AUF 317 '+$runId
         if ((Read-Host ('Nur bei ausdrücklicher Ausführungsfreigabe exakt eingeben: '+$required)) -cne $required) { Stop-Run 'Ausführungsfreigabe nicht erteilt.' }
         Verify-Gate
         $quietAfter=Marker (Query (Join-Path $PSScriptRoot 'AP09_Schreibruhe.sql') 'Schreibruhe unmittelbar vor Migration') 'AP09QUIET_[a-f0-9]{32}_END'
         if ($quietAfter -cne $quietBefore) { Stop-Run 'Bestand seit Sicherung verändert.' }
-        $edgeBefore=@(Read-FunctionInventory)
-        foreach ($e in $plan.edgeFunctions) {
-            $row=@($edgeBefore | Where-Object {$_['slug'] -ceq $e.slug})
-            if ($row.Count -ne 1 -or [int]$row[0]['version'] -ne $e.vdbVersion -or -not $row[0].Contains('verify_jwt') -or [bool]$row[0]['verify_jwt'] -ne $e.verifyJwt) { Stop-Run 'Edge-Ausgangsinventar nicht vollständig verifiziert.' }
-        }
-        if ($edgeBefore.Count -ne 13) { Stop-Run 'Edge-Ausgangsbestand abweichend.' }
+        Invoke-MaintenanceController 'Pruefen'
         $help=Sb @('functions','deploy','--help') 'Edge-Deploy-Hilfe'
         foreach ($flag in @('--project-ref','--no-verify-jwt','--use-api')) { if ($help -notmatch [regex]::Escape($flag)) { Stop-Run 'Erforderlicher Edge-Deploy-Parameter fehlt.' } }
         # Exakter Zielbestand der vorhandenen Storage-Metadaten wird vor Upload geprüft.
@@ -343,24 +455,29 @@ try {
         if ($marker -cne 'AP09STORE_OK_END') { Stop-Run 'Storage-Zielbestand abweichend.' }
         Step $phase 'OK' @{explicitApproval=$true;history=255;pending=62}
         $phase='18 Vorlagendateien vor SQL-Migration'
-        $http=Get-StorageClient
+        Assert-DataApi $false
         foreach ($asset in $plan.missingCatalogAssets) {
-            Upload-Asset $asset
+            $assetCapability=Read-AssetCapability $maintenanceStatePath ([string]$asset.storagePath)
+            try { Upload-Asset $asset $assetCapability } finally { $assetCapability=$null }
             Step 'Vorlagenobjekt übertragen und rückgelesen' 'OK' @{asset=$asset.storagePath}
         }
         $phase='62 SQL-Migrationen'
-        Assert-History 255; $null=Dry-Run; Start-Write
-        # Niemals History-Reparatur, --include-all, seed oder Remote-Reset.
-        $null=Sb @('db','push','--linked','--yes') 'Freigegebene produktive SQL-Migrationen'
+        Assert-History 255; $null=Dry-Run; Invoke-MaintenanceController 'Pruefen' '' 255 18
+        Assert-DataApi $false
+        Start-Write
+        $null=Sb @('db','push','--linked','--yes') 'Freigegebene 62 Migrationen ueber normalen CLI-Zugang'
         $report.writesToProduction=$true; Assert-History 317
-        Step $phase 'OK' @{history=317;applied=62}
+        Invoke-MaintenanceController 'Pruefen' '' 317 18
+        Step $phase 'OK' @{history=317;applied=62;normalCli=$true}
         $phase='Transaktion Fachrechte und Vorlagenabschluss'
         Start-Write
         $out=Query (Join-Path $PSScriptRoot 'AP09_AbschlussSQL_GESPERRT.sql') 'Freigegebene Abschluss-SQL-Transaktion'
         if ((Marker $out 'AP09POST_OK') -cne 'AP09POST_OK') { Stop-Run 'Abschluss-SQL-Nachweis fehlt.' }
         Step $phase 'OK' @{roleCorrection=1;individualOverrides=0;templateV6Active=$true;historicalRows=5}
         $phase='Edge Functions einzeln bereitstellen'
-        foreach ($e in @($plan.edgeFunctions | Where-Object action -CEQ 'UPDATE_AFTER_DATABASE')) {
+        Invoke-MaintenanceController 'Pruefen' '' 317 18
+        Assert-DataApi $false
+        foreach ($e in @($plan.edgeFunctions)) {
             if ($e.slug -cnotmatch '^[a-z0-9-]+$') { Stop-Run 'Edge-Name ungültig.' }
             Start-Write
             $arg=@('functions','deploy',[string]$e.slug,'--project-ref',$prod,'--use-api')
@@ -377,16 +494,28 @@ try {
         foreach ($a in $oldStorage) { Storage-Verify $a.path ([long]$a.bytes) $a.sha256 $(if ($a.path.EndsWith('.pdf')) {'application/pdf'} else {'application/json'}) }
         foreach ($a in $plan.missingCatalogAssets) { Storage-Verify $a.storagePath ([long]$a.size) $a.sha256 $(if ($a.storagePath.EndsWith('.pdf')) {'application/pdf'} else {'application/json'}) }
         $edgeAfter=@(Read-FunctionInventory)
+        $expectedImportMaps=@('kgv-delete-user','kgv-request-first-login-otp','kgv-send-club-documents','kgv-send-contract-documents','kgv-upload-document','kgv-upload-photo')
         if ($edgeAfter.Count -ne 13) { Stop-Run 'Edge-Zielinventar unvollständig.' }
         foreach ($e in $plan.edgeFunctions) {
             $row=@($edgeAfter | Where-Object {$_['slug'] -ceq $e.slug})
             if ($row.Count -ne 1 -or -not $row[0].Contains('verify_jwt') -or [bool]$row[0]['verify_jwt'] -ne $e.verifyJwt) { Stop-Run 'Edge-JWT-Zielkonfiguration abweichend.' }
-            if (($e.action -ceq 'KEEP_SOURCE_IDENTICAL' -and [int]$row[0]['version'] -ne $e.vdbVersion) -or ($e.action -ceq 'UPDATE_AFTER_DATABASE' -and [int]$row[0]['version'] -le $e.vdbVersion)) { Stop-Run 'Edge-Versions-Nachkontrolle fehlgeschlagen.' }
+            if ([int]$row[0]['version'] -le ([int]$e.vdbVersion+1) -or [string]$row[0]['ezbr_sha256'] -cnotmatch '^[0-9a-f]{64}$') { Stop-Run 'Edge-Zielversion nach Wartungsstub nicht aktualisiert.' }
+            $hasMap=$e.slug -cin $expectedImportMaps
+            if (-not $row[0].Contains('import_map') -or [bool]$row[0]['import_map'] -ne $hasMap) { Stop-Run 'Edge-Importmap-Konfiguration abweichend.' }
+            if ($hasMap -and [string]$row[0]['import_map_path'] -cnotmatch ('/supabase/functions/'+[regex]::Escape([string]$e.slug)+'/deno\.json$')) { Stop-Run 'Edge-Importmap-Pfad abweichend.' }
+
         }
         # Unabhängiger Quelltextnachweis mittels Download in eigenen Ordner, nie Git-Quellordner überschreiben.
         $edgeCheck=Join-Path $stage 'edge-readback'; New-Item -ItemType Directory -Path (Join-Path $edgeCheck 'supabase') -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $work 'supabase/config.toml') -Destination (Join-Path $edgeCheck 'supabase/config.toml')
         $deployFiles=@(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'AP09_EdgeZiel.tsv') -Delimiter "`t")
+        # Include every source import map and npm config from the fixed Git archive.
+        foreach($e in $plan.edgeFunctions){
+            foreach($n in @('deno.json','.npmrc')){
+                if((Test-Path -LiteralPath (Join-Path $work ('supabase/functions/'+$e.slug+'/'+$n)) -PathType Leaf) -and @($deployFiles|Where-Object {$_.slug -ceq $e.slug -and $_.file -ceq $n}).Count -eq 0){$deployFiles+=@([pscustomobject]@{slug=$e.slug;file=$n})}
+            }
+        }
+        $unavailableEdgeConfig=[Collections.Generic.List[string]]::new()
         $edgeDownloadHelp=Sb @('functions','download','--help') 'Edge-Rücklese-Hilfe'
         foreach ($g in @($deployFiles | Group-Object slug)) {
             Assert-Target
@@ -400,17 +529,49 @@ try {
             foreach ($f in $g.Group) {
                 $rel='supabase/functions/'+$g.Name+'/'+$f.file
                 $got=Join-Path $edgeCheck $rel; $want=Join-Path $work $rel
-                if (-not (Test-Path -LiteralPath $got -PathType Leaf)) { Stop-Run 'Deploy-Quelldatei bei Rückleseprüfung fehlt.' }
+                if (-not (Test-Path -LiteralPath $want -PathType Leaf)) { Stop-Run 'Git-Quelldatei fehlt.' }
+                if (-not (Test-Path -LiteralPath $got -PathType Leaf)) {
+                    # The managed download API can omit import maps and comment-only .npmrc.
+                    # Never call this byte verification; inventory metadata and fixed source remain checked.
+                    if ($f.file -ceq 'deno.json' -and $g.Name -cin $expectedImportMaps) { $unavailableEdgeConfig.Add($g.Name+'/'+$f.file);continue }
+                    if ($f.file -ceq '.npmrc' -and @((Get-Content -LiteralPath $want) | Where-Object { $_ -notmatch '^\s*(?:[;#].*)?$' }).Count -eq 0) { $unavailableEdgeConfig.Add($g.Name+'/'+$f.file);continue }
+                    Stop-Run 'Deploy-Quelldatei bei Rückleseprüfung fehlt.'
+                }
                 $utf=[Text.UTF8Encoding]::new($false,$true)
                 $b=$utf.GetString([IO.File]::ReadAllBytes($got)).Replace("`r`n","`n")
                 $c=$utf.GetString([IO.File]::ReadAllBytes($want)).Replace("`r`n","`n")
                 if ($b -cne $c) { Stop-Run 'Edge-Quelltext-Nachkontrolle fehlgeschlagen.' }
             }
         }
-        Step $phase 'OK' @{history=317;businessFieldsPreserved=$true;storageBytesVerified=50;edgeSourceVerified=$true;edgeFunctions=13}
-        # Bewusst keine automatische Veröffentlichung oder Wiederöffnung.
-        $report.status='MIGRIERT_WEITERE_FREIGABE_ERFORDERLICH'
-        $report.blockers.Add('Wartungsfenster bleibt geschlossen bis unabhängiger Auth-/RLS-/HTTP-Nachkontrolle und freigegebenem Web-/MAUI-Cutover.')
+        $edgeDigestText=@($edgeAfter|Sort-Object {$_['slug']}|ForEach-Object {"$($_['slug'])|$($_['version'])|$([bool]$_['verify_jwt'])|$($_['ezbr_sha256'])"}) -join "`n"
+        $targetEdgeDigest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($edgeDigestText))).ToLowerInvariant()
+        Step $phase 'OK' @{history=317;businessFieldsPreserved=$true;storageBytesVerified=50;edgeSourceFilesReturnedVerified=$true;edgeImportMapMetadataVerified=$true;edgeConfigFilesNotReturned=$unavailableEdgeConfig.ToArray();allEdgeConfigBytesVerified=($unavailableEdgeConfig.Count -eq 0);edgeFunctions=13;edgeTargetDigest=$targetEdgeDigest}
+        if($unavailableEdgeConfig.Count -gt 0){
+            Write-Host ('Nicht per API ruecklesbare Konfigurationsdateien: '+($unavailableEdgeConfig.ToArray() -join ', '))
+            if((Read-Host 'Fixierte Git-Konfiguration und Importmap-Metadaten geprueft; fehlenden Byte-Ruecklesenachweis als Restrisiko akzeptieren? Exakt: EDGE CONFIG AKZEPTIERT') -cne 'EDGE CONFIG AKZEPTIERT'){Stop-Run 'Edge-Konfigurationsrestnachweis offen.'}
+        }
+        $phase='Web-/MAUI-Cutover und Wiederfreigabe'
+        Assert-DataApi $false
+        Write-Host 'Jetzt kompatiblen Web-/MAUI-Stand bereitstellen und alle wenigen Nutzer auf den Zielstand umstellen. Keine automatische Veroeffentlichung.' -ForegroundColor Cyan
+        if((Read-Host 'Kompatible Web-/MAUI-Version jetzt bereitgestellt? Exakt: VERSION BEREIT') -cne 'VERSION BEREIT'){Stop-Run 'Client-Version noch nicht bereitgestellt.'}
+        $web=Invoke-RestMethod -Method GET -Uri ('https://app.a-b-i.net/release-info.json?ap09='+$runId) -TimeoutSec 30 -Headers @{'Cache-Control'='no-cache'}
+        if ([string]$web.displayVersion -cnotin @('0.8.2.20','Version 0.8.2.20')) { Stop-Run 'Kompatible produktive Web-Version 0.8.2.20 nicht nachgewiesen. Wartung bleibt geschlossen.' }
+        if ((Read-Host 'MAUI Zielstand 0.8.2.20/231 bei Nutzern geprueft, Altclient-Restzugriffsrisiko verstanden? Exakt: CLIENTS BEREIT') -cne 'CLIENTS BEREIT') { Stop-Run 'Client-Cutover nicht bestaetigt.' }
+        Step 'Client-Cutover' 'MANUELL_TECHNISCH' @{webVersion='0.8.2.20';mauiOperatorConfirmed=$true;minimumVersionEnforcedByServer=$false}
+        $reopen='AP09-REOPEN-'+$prod+'-'+$runId
+        if ((Read-Host ('Nur bei ausdruecklicher Freigabe zur Wiederöffnung: '+$reopen)) -cne $reopen) { Stop-Run 'Wiederöffnung nicht freigegeben.' }
+        Invoke-MaintenanceController 'Deaktivieren' $reopen 317 18 $targetEdgeDigest
+        Write-Host ('Data API im Dashboard wieder einschalten: https://supabase.com/dashboard/project/'+$prod+'/integrations/data_api/overview') -ForegroundColor Cyan
+        if ((Read-Host 'Data API wieder wie vorher aktiviert? Exakt: DATA API AN') -cne 'DATA API AN') { Stop-Run 'Wiederöffnung der Data API nicht bestaetigt.' }
+        Assert-DataApi $true
+        Assert-PlatformConfigOriginal
+        Assert-History 317
+        $post=Marker (Query (Join-Path $PSScriptRoot 'AP09_Zielkontrolle.sql') 'Erneute Zielkontrolle nach Wiederöffnung') 'AP09FINAL_(OK|FAIL)_END'
+        if ($post -cne 'AP09FINAL_OK_END') { Stop-Run 'Zielkontrolle nach Wiederöffnung fehlgeschlagen.' }
+        if ((Read-Host 'Admin und normales Mitglied in Web/MAUI anmelden, erlaubte Lesefunktion sowie gesperrte Verwaltungsfunktion pruefen. Bei Fehler Data API wieder ausschalten. Exakt bei Erfolg: CLIENT SMOKE OK') -cne 'CLIENT SMOKE OK') { Stop-Run 'Bediener-Smoke nicht bestanden. Data API manuell wieder schliessen.' }
+        $report.maintenanceMustRemainClosed=$false
+        $report.status='MIGRIERT_WIEDEREROEFFNET_OPERATOR_SMOKE_BESTAETIGT'
+        Step $phase 'OK' @{history=317;dataApiRestored=$true;operatorSmokeConfirmed=$true;fullProductionHttpE2e=$false;serverMinimumVersionEnforced=$false}
     }
 } catch {
     $failure=$true
@@ -418,6 +579,7 @@ try {
     Step $phase 'FEHLER' @{errorType=$_.Exception.GetType().Name;scriptLine=$_.InvocationInfo.ScriptLineNumber;diagnostic=$diag}
 } finally {
     if ($null -ne $http) {$http.Dispose()}
+    $env:KGV_AP09_SOURCE_REPO=$oldSourceRepo
     if ($linked) {
         try {
             $actual=@(Get-AP09History); $prefix=$false

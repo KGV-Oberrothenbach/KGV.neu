@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes, createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const DEMO = "ymxhszxfutjnljiuciyj";
 const BASE = `https://${DEMO}.supabase.co`;
-const COMMIT = "f2dfae0e3a2872167259f56924e55fadbb770668";
+const SOURCE_BASE_COMMIT = "f2dfae0e3a2872167259f56924e55fadbb770668";
+const COMMIT = process.env.KGV_AP09_EXPECTED_HEAD ?? "";
 const HISTORY = "f89a4fbd4c0f5476cc364d13e4af90e5";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -270,6 +271,7 @@ function runMaintenance(script, args, cwd, label, allowFailure = false) {
 
 async function main(resultPath) {
   must(process.platform === "win32", "WINDOWS_REQUIRED");
+  must(/^[0-9a-f]{40}$/.test(COMMIT), "EXPECTED_HEAD_REQUIRED");
   const repo = resolve(join(import.meta.dirname, "..", ".."));
   const packageRoot = resolve(import.meta.dirname);
   const maintenanceScript = join(packageRoot, "AP09_Wartungssteuerung.ps1");
@@ -286,6 +288,8 @@ async function main(resultPath) {
     purpose: "AP09_DEMO_INTEGRIERTE_WARTUNGSPROBE",
     target: DEMO,
     commit: COMMIT,
+    sourceBaseCommit: SOURCE_BASE_COMMIT,
+    pendingServerLog: [],
     runId: run,
     maintenanceRunId: maintenanceRun,
     writesToProduction: false,
@@ -325,19 +329,36 @@ async function main(resultPath) {
   let fixtureReady = false;
   let bucketReady = false;
   let maintenanceActive = false;
+  let activationAttempted = false;
+  let activationUncertain = false;
   let targetRestored = false;
   let stage = "PREFLIGHT";
   try {
     save();
     const git = (args) => child("git.exe", ["-C", repo, ...args], repo, "GIT_CHECK_FAILED").stdout.trim();
     step("GIT_SOURCE_COMMIT", git(["rev-parse", "HEAD"]) === COMMIT);
+    step("GIT_WORK_BRANCH", git(["branch", "--show-current"]) === "work/ap09-vdb-migration");
+    step("GIT_ORIGIN", /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)KGV-Oberrothenbach\/KGV\.neu(?:\.git)?$/i.test(git(["remote", "get-url", "origin"])));
+    child("git.exe", ["-C", repo, "merge-base", "--is-ancestor", SOURCE_BASE_COMMIT, COMMIT], repo, "SOURCE_BASE_NOT_ANCESTOR");
+    report.testedFilesSha256 = Object.fromEntries([
+      "AP09_DemoIntegrierteWartungsprobe.mjs", "AP09_Wartungssteuerung.ps1",
+      "AP09_Wartung_Aktivieren.sql", "AP09_Wartung_Pruefen.sql", "AP09_Wartung_Deaktivieren.sql",
+      "AP09_Komponentenplan.json",
+    ].map((file) => [file, createHash("sha256").update(readFileSync(join(packageRoot, file))).digest("hex")]));
+    save();
     step("CLI_PINNED", cli(["--version"], repo, "CLI_VERSION_FAILED").stdout.split(/\r?\n/).some((line) => line.trim() === "2.121.0"));
     sql("HISTORY_PRECONDITION", `${historyGuard()} select 'AP09_HISTORY_OK_END' as marker;`, "AP09_HISTORY_OK_END");
 
     keys = parseKeys(cli(["projects", "api-keys", "--project-ref", DEMO, "--output", "json"], repo, "KEYS_FAILED").stdout);
-    const accounts = discoverDemoAccounts(repo);
-    const selected = await selectActors(accounts, keys.anon, work);
-    actors.push(selected.admin, selected.member);
+    const adminEmail = process.env.KGV_DEMO_ADMIN_EMAIL ?? "";
+    const memberEmail = process.env.KGV_DEMO_MEMBER_EMAIL ?? "";
+    must(adminEmail.includes("@") && memberEmail.includes("@") && adminEmail.toLowerCase() !== memberEmail.toLowerCase(), "EXPLICIT_DEMO_ACCOUNTS_REQUIRED");
+    const selected = {};
+    selected.admin = { ...await login(adminEmail, "admin", keys.anon, work), email: adminEmail };
+    actors.push(selected.admin);
+    selected.member = { ...await login(memberEmail, "mitglied", keys.anon, work), email: memberEmail };
+    actors.push(selected.member);
+    // The two sessions were registered immediately after each successful login.
     const selectedEmails = [selected.admin.email, selected.member.email];
     step("TWO_EXISTING_JWTS", actors[0].id !== actors[1].id);
 
@@ -363,6 +384,7 @@ async function main(resultPath) {
     const originalBySlug = new Map(originalEdge.map((row) => [row.slug, row]));
 
     stage = "ACTIVATE";
+    activationAttempted = true;
     const activate = runMaintenance(maintenanceScript, [
       "-Mode", "Aktivieren",
       "-ProjectRef", DEMO,
@@ -383,10 +405,8 @@ async function main(resultPath) {
         failedOperation = String(failed?.name ?? control.failedStage ?? "UNKNOWN")
           .replace(/[^A-Za-z0-9_-]/g, "_")
           .slice(0, 80);
-        report.activationFailureReason = String(failed?.details?.message ?? "UNKNOWN")
-          .replace(/[^A-Za-z0-9ÄÖÜäöüß _.-]/g, "_")
-          .slice(0, 180);
-        report.activationFailureDiagnostic = String(failed?.details?.diagnostic ?? "UNKNOWN").slice(0, 240);
+        report.activationFailureReason = "SEE_LOCAL_CONTROLLER_REPORT";
+        report.activationFailureDiagnostic = "RAW_DIAGNOSTIC_SUPPRESSED";
       } catch {}
       report.activationFailureOperation = failedOperation;
       throw new Error(`MAINTENANCE_ACTIVATION_FAILED_${failedOperation}`);
@@ -423,15 +443,33 @@ async function main(resultPath) {
     const newTableWrite = sql("NEW_TABLE_WRITE", `insert into public.${names.newTable} values (1);`, "", true);
     step("NEW_TABLE_WRITE_BLOCKED", newTableWrite.status !== 0 && `${newTableWrite.stdout}\n${newTableWrite.stderr}`.includes("AP09_MAINTENANCE_WRITE_BLOCKED"));
 
+    const authSnapshot = (name) => {
+      const ids = actors.map((a) => { must(UUID.test(a.id), "ACTOR_ID_INVALID"); return "'" + a.id + "'"; }).join(",");
+      const tables = [["users", "id"], ["identities", "user_id"], ["sessions", "user_id"], ["refresh_tokens", "user_id"], ["one_time_tokens", "user_id"]];
+      const pieces = tables.map(([table, field]) => "(select coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text),'[]'::jsonb)::text from auth." + table + " t where t." + field + "::text in (" + ids + "))");
+      const query = "select 'AP09_AUTH_SNAPSHOT_' || md5(jsonb_build_array(" + pieces.join(",") + ")::text) || '_END' as marker;";
+      const result = sql(name, query, "AP09_AUTH_SNAPSHOT_");
+      const marker = result.stdout.match(/AP09_AUTH_SNAPSHOT_([0-9a-f]{32})_END/);
+      must(marker, "AUTH_SNAPSHOT_MISSING");
+      return marker[1];
+    };
+    const authBefore = authSnapshot("AUTH_SNAPSHOT_BEFORE");
+    const blockedAuth = (name, response, marker) => {
+      const provisional = response.status === 500;
+      if (provisional) report.pendingServerLog.push(name);
+      step(name, (response.status === 403 && marker) || provisional, { http: response.status, hookFirst: marker, provisional, requiresServerLog: provisional });
+    };
     const loginBlocked = await request("/auth/v1/token?grant_type=password", "POST", keys.anon, keys.anon, { email: selectedEmails[0], password: readPassword("admin", work) });
     const loginHookMarker = JSON.stringify(loginBlocked.data ?? {}).includes("KGV_MAINTENANCE_AUTH_BLOCKED");
     // Supabase can reach its auth-table write before the token hook. The already
     // isolated trigger proof therefore yields HTTP 500, while a hook-first path
     // yields the controlled 403. Both are a blocked login; reopening is tested below.
-    step("AUTH_LOGIN_BLOCKED_BY_COMBINED_HOOK_AND_TRIGGERS", (loginBlocked.status === 403 && loginHookMarker) || loginBlocked.status === 500, { http: loginBlocked.status, hookFirst: loginHookMarker });
+    blockedAuth("AUTH_LOGIN_BLOCKED_BY_COMBINED_HOOK_AND_TRIGGERS", loginBlocked, loginHookMarker);
+    step("AUTH_LOGIN_PERSISTENCE_UNCHANGED", authSnapshot("AUTH_SNAPSHOT_AFTER_LOGIN") === authBefore);
     const refreshBlocked = await request("/auth/v1/token?grant_type=refresh_token", "POST", keys.anon, keys.anon, { refresh_token: actors[0].refresh });
     const refreshHookMarker = JSON.stringify(refreshBlocked.data ?? {}).includes("KGV_MAINTENANCE_AUTH_BLOCKED");
-    step("AUTH_REFRESH_BLOCKED_BY_COMBINED_HOOK_AND_TRIGGERS", (refreshBlocked.status === 403 && refreshHookMarker) || refreshBlocked.status === 500, { http: refreshBlocked.status, hookFirst: refreshHookMarker });
+    blockedAuth("AUTH_REFRESH_BLOCKED_BY_COMBINED_HOOK_AND_TRIGGERS", refreshBlocked, refreshHookMarker);
+    step("AUTH_REFRESH_PERSISTENCE_UNCHANGED", authSnapshot("AUTH_SNAPSHOT_AFTER_REFRESH") === authBefore);
 
     const storageUpload = (path, token, key) => request(
       `/storage/v1/object/${names.bucket}/${path}`,
@@ -441,10 +479,15 @@ async function main(resultPath) {
       Buffer.from("blocked"),
       { "content-type": "text/plain", "x-upsert": "false" },
     );
-    const storageBlocked = (name, response) => step(name, [400, 403, 500].includes(response.status), { http: response.status, completedObject: false });
+    const storageBlocked = (name, response) => {
+      const marker = JSON.stringify(response.data ?? {}).includes("AP09_MAINTENANCE_WRITE_BLOCKED");
+      report.pendingServerLog.push(name);
+      step(name, [400, 403, 500].includes(response.status), { http: response.status, maintenanceMarker: marker, provisional: true, requiresServerLog: true });
+    };
     storageBlocked("STORAGE_USER_UPLOAD_BLOCKED", await storageUpload("user-locked.txt", actors[0].access, keys.anon));
     storageBlocked("STORAGE_SERVICE_UPLOAD_BLOCKED", await storageUpload("service-locked.txt", keys.service, keys.service));
     storageBlocked("STORAGE_SIGNED_UPLOAD_BLOCKED", await request(signedPath, "PUT", keys.anon, null, Buffer.from("blocked"), { "content-type": "text/plain", "x-upsert": "false" }));
+    sql("STORAGE_LOCKED_SNAPSHOT", "select case when not exists(select 1 from storage.objects where bucket_id='" + names.bucket + "') and not exists(select 1 from storage.s3_multipart_uploads where bucket_id='" + names.bucket + "') and not exists(select 1 from storage.s3_multipart_uploads_parts where bucket_id='" + names.bucket + "') then 'AP09_STORAGE_UNCHANGED_END' else 'AP09_STORAGE_FAIL_END' end as marker;", "AP09_STORAGE_UNCHANGED_END");
     sql("STORAGE_PROTOCOL_GUARD_COVERAGE", `select case when (select count(*) from pg_trigger where tgname='kgv_ap09_maintenance_write_guard' and tgrelid in ('storage.objects'::regclass,'storage.s3_multipart_uploads'::regclass,'storage.s3_multipart_uploads_parts'::regclass))=3 and (select count(*) from kgv_ap09_maintenance.allowed_storage_object)=18 then 'AP09_STORAGE_PROTOCOLS_GUARDED_END' else 'AP09_STORAGE_PROTOCOLS_FAIL_END' end as marker;`, "AP09_STORAGE_PROTOCOLS_GUARDED_END");
 
     for (const edge of plan.edgeFunctions) {
@@ -493,7 +536,7 @@ async function main(resultPath) {
     await request("/auth/v1/logout?scope=local", "POST", keys.anon, freshLogin.access);
     const storageOpen = await storageUpload("reopened.txt", actors[0].access, keys.anon);
     step("STORAGE_WRITE_REOPENED", storageOpen.status >= 200 && storageOpen.status < 300, { http: storageOpen.status });
-    report.status = "DEMO_INTEGRATED_MAINTENANCE_OK";
+    report.status = report.pendingServerLog.length ? "DEMO_INTEGRATED_LOG_REVIEW_REQUIRED" : "DEMO_INTEGRATED_MAINTENANCE_OK";
   } catch (error) {
     report.status = "BLOCKED";
     report.failedStage = stage;
@@ -502,6 +545,10 @@ async function main(resultPath) {
       const control = JSON.parse(readFileSync(controlResult, "utf8"));
       if (control.maintenanceActive === true) maintenanceActive = true;
     } catch {}
+    if (activationAttempted && !maintenanceActive && !report.configurationRestored) {
+      activationUncertain = true;
+      report.status = "CLEANUP_REQUIRED";
+    }
   } finally {
     if (maintenanceActive) {
       try {
@@ -525,14 +572,17 @@ async function main(resultPath) {
         report.status = "CLEANUP_REQUIRED";
       }
     }
-    if (!maintenanceActive && fixtureReady) {
+    if (!maintenanceActive && !activationUncertain && fixtureReady) {
       try {
         if (bucketReady) {
-          await request(`/storage/v1/object/${names.bucket}`, "DELETE", keys.service, keys.service, { prefixes: ["reopened.txt", "user-locked.txt", "service-locked.txt", "signed-locked.txt"] });
-          await request(`/storage/v1/bucket/${names.bucket}`, "DELETE", keys.service, keys.service);
+          const removedObjects = await request(`/storage/v1/object/${names.bucket}`, "DELETE", keys.service, keys.service, { prefixes: ["reopened.txt", "user-locked.txt", "service-locked.txt", "signed-locked.txt"] });
+          step("CLEANUP_STORAGE_FILES", [200, 204, 404].includes(removedObjects.status), { http: removedObjects.status });
+          const removedBucket = await request(`/storage/v1/bucket/${names.bucket}`, "DELETE", keys.service, keys.service);
+          step("CLEANUP_STORAGE_BUCKET", [200, 204, 404].includes(removedBucket.status), { http: removedBucket.status });
           bucketReady = false;
         }
         sql("FIXTURE_CLEANUP", fixtureCleanup(names), "AP09_FIXTURE_CLEAN_END");
+        sql("INDEPENDENT_CLEANUP_ABSENCE", "select case when to_regnamespace('" + names.schema + "') is null and to_regnamespace('kgv_ap09_maintenance') is null and to_regclass('public." + names.table + "') is null and to_regclass('public." + names.newTable + "') is null and to_regprocedure('public." + names.rpc + "(integer)') is null and not exists(select 1 from pg_policy where polname='" + names.policy + "') and not exists(select 1 from storage.buckets where id='" + names.bucket + "') and not exists(select 1 from storage.objects where bucket_id='" + names.bucket + "') then 'AP09_CLEANUP_ABSENT_END' else 'AP09_CLEANUP_FAIL_END' end as marker;", "AP09_CLEANUP_ABSENT_END");
         fixtureReady = false;
         report.cleanupVerified = true;
       } catch {
@@ -545,12 +595,20 @@ async function main(resultPath) {
       actor.refresh = null;
     }
     keys = null;
-    try { rmSync(statePath, { force: true }); } catch {}
+    const clean = report.cleanupVerified && report.configurationRestored && report.edgeRestored && !maintenanceActive && !activationUncertain;
+    const complete = clean && ["DEMO_INTEGRATED_MAINTENANCE_OK", "DEMO_INTEGRATED_LOG_REVIEW_REQUIRED"].includes(report.status);
+    // Never delete recovery state or local controller evidence after a failed/uncertain run.
+    const discardRecovery = complete && report.pendingServerLog.length === 0;
+    report.recoveryDirectoryRetained = !discardRecovery;
+    if (!discardRecovery) {
+      report.recoveryDirectory = work;
+      report.encryptedRecoveryStatePresent = existsSync(statePath);
+    }
     report.finishedUtc = new Date().toISOString();
     save();
-    try { rmSync(work, { recursive: true, force: true }); } catch {}
+    if (discardRecovery) { try { rmSync(work, { recursive: true, force: true }); } catch {} }
     console.log(report.status);
-    process.exitCode = report.status === "DEMO_INTEGRATED_MAINTENANCE_OK" && report.cleanupVerified && report.configurationRestored && report.edgeRestored ? 0 : 1;
+    process.exitCode = complete ? (report.pendingServerLog.length ? 2 : 0) : 1;
   }
 }
 

@@ -85,7 +85,7 @@ try {
     $inventory=[Collections.Generic.List[object]]::new()
     foreach($src in $sources){Add-VerifiedSource $src $zip $inventory}
     if ($inventory.Count -ne $count) {throw 'RECOVERY_FILE_COUNT'}
-    $meta=[ordered]@{format='KGVREC01';target=$prod;commit=$commit;mode=$Mode;runId=$RunId;createdUtc=[DateTime]::UtcNow.ToString('o');files=$inventory.ToArray();driveOriginalsIncluded=$false;notes='Probe ist kein aktueller konsistenter Cutover-Snapshot. Drive-Originale und Secret-Werte separat erhalten.'}
+    $meta=[ordered]@{format='KGVREC01';target=$prod;commit=$commit;mode=$Mode;runId=$RunId;createdUtc=[DateTime]::UtcNow.ToString('o');files=$inventory.ToArray();driveOriginalsIncluded=$false;notes=$(if($Mode -ceq 'Frisch'){'Laufgebundene Schema-/Daten-/Storage- und Komponentensicherung. Drive-Originale und Secret-Werte separat erhalten; DriveManuell.json enthaelt Inventar und Bedienerbestaetigung.'}else{'Probe ist kein aktueller konsistenter Cutover-Snapshot. Drive-Originale und Secret-Werte separat erhalten.'})}
     $mb=[Text.Encoding]::UTF8.GetBytes(($meta | ConvertTo-Json -Depth 10)); $entry=$zip.CreateEntry('inventory.json'); $s=$entry.Open()
     try {$s.Write($mb,0,$mb.Length)} finally {$s.Dispose()}
     $zip.Dispose(); $zip=$null

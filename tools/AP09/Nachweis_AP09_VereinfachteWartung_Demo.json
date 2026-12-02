@@ -1,0 +1,35 @@
+{
+  "purpose": "AP09_FINAL_SIMPLIFIED_GUARD_PROBE",
+  "target": "ymxhszxfutjnljiuciyj",
+  "sourceCommit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "runId": "ae5db9480b601d2784507b8a71184858",
+  "productionReady": false,
+  "writesToProduction": false,
+  "writesToDemo": "ROLLED_BACK_TEST_ONLY",
+  "persistentBusinessWrites": false,
+  "migrationHistoryChanged": false,
+  "status": "AP09_SIMPLIFIED_SQL_ROLLBACK_OK",
+  "steps": [
+    {
+      "name": "DEMO_BASELINE_317",
+      "pass": true
+    },
+    {
+      "name": "ACTUAL_DEMO_SQL_GUARDS_ADMIN_WRITE_NEW_TABLE_SCHEMA_FINGERPRINT_ROLLBACK",
+      "pass": true
+    },
+    {
+      "name": "INDEPENDENT_DEMO_ABSENCE_317",
+      "pass": true
+    }
+  ],
+  "startedUtc": "2026-12-02T16:14:24.539Z",
+  "testedSourceSha256": {
+    "AP09_Wartung_Aktivieren.sql": "dd941bb5d42f2bc1064d5ab8aeec77691f9a80bf1b22b51fffcd7c73a398e18a",
+    "AP09_Wartung_Pruefen.sql": "d01754b396e3d0a191a2bd6a27c5b087529473c150549245b2747978ee67bcf3",
+    "AP09_Wartung_Deaktivieren.sql": "197a1a7840ff5bf4e99c88618844fab2797375a25f19fa3b0f8788433fe776ba",
+    "AP09_SchemaFingerprint.sql": "294a0b4e0a7a22045e8847c63d55f9e19d10041ee007f58c2f6ef4279fd44f84"
+  },
+  "fixtureCleanupVerified": true,
+  "finishedUtc": "2026-12-02T16:14:40.411Z"
+}
