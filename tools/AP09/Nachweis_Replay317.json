@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 3,
+  "packageRevision": 3,
+  "purpose": "AP09_LOCAL_SYNTHETIC_REPLAY",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "productionReady": false,
+  "writesToProduction": false,
+  "writesToDemo": false,
+  "realPersonalDataRestored": false,
+  "status": "SYNTHETISCHES_REPLAY_OK_ECHTER_RESTORE_OFFEN",
+  "steps": [
+    {
+      "name": "Git-Ausgangsstand und Docker",
+      "status": "OK",
+      "details": {
+        "dockerLocal": true,
+        "gitClean": true,
+        "cli": "2.121.0",
+        "portsFree": true
+      }
+    },
+    {
+      "name": "Isolierte Replay-Dateien",
+      "status": "OK",
+      "details": {
+        "hashesVerified": 318,
+        "baseMigrations": 255,
+        "uniqueLocalProject": true,
+        "templateAssetsVerified": 18,
+        "pendingMigrations": 62
+      }
+    },
+    {
+      "name": "Lokale Basismigrationen 1 bis 255",
+      "status": "OK",
+      "details": {
+        "last": "20261121155022",
+        "realData": false,
+        "count": 255
+      }
+    },
+    {
+      "name": "Synthetischer Altbestand und Vorlagenanker",
+      "status": "OK",
+      "details": {
+        "appUsers": 11,
+        "authUsers": 12,
+        "members": 97,
+        "synthetic": true,
+        "parcels": 80,
+        "documents": 4,
+        "meters": 112
+      }
+    },
+    {
+      "name": "Lokale Vorlagendateien vor Migrationsstart",
+      "status": "OK",
+      "details": {
+        "localOnly": true,
+        "uploaded": 18,
+        "replacedLocalFixtures": 4,
+        "newObjects": 14,
+        "metadataVerified": 18,
+        "downloadVerified": 18
+      }
+    },
+    {
+      "name": "Replay der 62 ausstehenden Migrationen",
+      "status": "OK",
+      "details": {
+        "last": "20261201171512",
+        "total": 317,
+        "pendingApplied": 62
+      }
+    },
+    {
+      "name": "Nachkontrolle des synthetischen Bestands",
+      "status": "OK",
+      "details": {
+        "v6StillStaged": true,
+        "countsPreserved": true,
+        "protectedAdminPreserved": true,
+        "realDataRestored": false,
+        "roles": [
+          {
+            "allowed": 3,
+            "account": "A01",
+            "allowedCodes": [
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vorgang.lesen"
+            ],
+            "role": "vorstand",
+            "rightRows": 55
+          },
+          {
+            "allowed": 0,
+            "account": "A02",
+            "allowedCodes": [],
+            "role": "mitglied",
+            "rightRows": 55
+          },
+          {
+            "allowed": 0,
+            "account": "A03",
+            "allowedCodes": [],
+            "role": "mitglied",
+            "rightRows": 55
+          },
+          {
+            "allowed": 6,
+            "account": "A04",
+            "allowedCodes": [
+              "ablesung.einstellungen",
+              "dokumentwirkung.verwalten",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vereinsfunktion.verwalten",
+              "vorgang.lesen"
+            ],
+            "role": "vorstand",
+            "rightRows": 55
+          },
+          {
+            "allowed": 0,
+            "account": "A05",
+            "allowedCodes": [],
+            "role": "mitglied",
+            "rightRows": 55
+          },
+          {
+            "allowed": 7,
+            "account": "A06",
+            "allowedCodes": [
+              "bekanntmachung.verwalten",
+              "dokument.verwalten",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "serienbrief.erstellen",
+              "vereinsunterlagen.verwalten",
+              "vorgang.lesen"
+            ],
+            "role": "vorstand_schriftfuehrer",
+            "rightRows": 55
+          },
+          {
+            "allowed": 0,
+            "account": "A07",
+            "allowedCodes": [],
+            "role": "mitglied",
+            "rightRows": 55
+          },
+          {
+            "allowed": 6,
+            "account": "A08",
+            "allowedCodes": [
+              "ablesung.einstellungen",
+              "dokumentwirkung.verwalten",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vereinsfunktion.verwalten",
+              "vorgang.lesen"
+            ],
+            "role": "vorstand",
+            "rightRows": 55
+          },
+          {
+            "allowed": 3,
+            "account": "A09",
+            "allowedCodes": [
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vorgang.lesen"
+            ],
+            "role": "vorstand",
+            "rightRows": 55
+          },
+          {
+            "allowed": 6,
+            "account": "A10",
+            "allowedCodes": [
+              "finanzen.lesen",
+              "finanzen.rechnungen",
+              "jahresabschluss.vorbereiten",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vorgang.lesen"
+            ],
+            "role": "vorstand_kassenwart",
+            "rightRows": 55
+          },
+          {
+            "allowed": 14,
+            "account": "A11",
+            "allowedCodes": [
+              "arbeitsstunden.lesen",
+              "auswertung.lesen",
+              "begehung.verwalten",
+              "benutzer.lesen",
+              "benutzer.verwalten",
+              "berechtigungen.lesen",
+              "berechtigungen.verwalten",
+              "dokument.lesen",
+              "finanzen.lesen",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vereinsdaten.alle_lesen",
+              "vorgang.lesen",
+              "zaehler.lesen"
+            ],
+            "role": "bauausschuss",
+            "rightRows": 55
+          }
+        ],
+        "legacyMasksPreserved": true
+      }
+    },
+    {
+      "name": "Lokale Simulation der v6-Aktivierung",
+      "status": "OK",
+      "details": {
+        "v5Retained": true,
+        "onlyLocal": true,
+        "active": "v6"
+      }
+    },
+    {
+      "name": "Letzter lokaler Migrationsstand",
+      "status": "INFO",
+      "details": {
+        "history": "317:20261201171512"
+      }
+    },
+    {
+      "name": "Lokale Bereinigung",
+      "status": "OK",
+      "details": {
+        "onlyOwnProject": true
+      }
+    }
+  ],
+  "startedUtc": "2026-12-01T22:08:45.1141051Z",
+  "finishedUtc": "2026-12-01T22:09:56.7924213Z"
+}

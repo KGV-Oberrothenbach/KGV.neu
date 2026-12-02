@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "purpose": "AP09_MIGRATION_RUNNER_CANDIDATE",
+  "mode": "Pruefung",
+  "target": "itjcabiibuodkxayhvjq",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "runId": "e1d9254a742846abb8ee055ed2bfb5c1",
+  "productionReady": false,
+  "writesToProduction": false,
+  "writeAttempted": false,
+  "maintenanceMustRemainClosed": false,
+  "startedUtc": "2026-12-01T22:59:11.1124263Z",
+  "status": "KANDIDAT_TEILPROBE_BLOCKER_OFFEN",
+  "steps": [
+    {
+      "name": "Paketintegrität und technische Freigabesperre",
+      "status": "OK",
+      "details": {
+        "productionWriteGateLocked": true,
+        "mode": "Pruefung",
+        "parserVerified": true,
+        "packageVerified": true
+      },
+      "utc": "2026-12-01T22:59:11.2473575Z"
+    },
+    {
+      "name": "Fixierter Git-Stand und CLI",
+      "status": "OK",
+      "details": {
+        "gitClean": true,
+        "cli": "2.121.0"
+      },
+      "utc": "2026-12-01T22:59:13.2551264Z"
+    },
+    {
+      "name": "Isolierte und bytegeprüfte Ausführungsdateien",
+      "status": "OK",
+      "details": {
+        "templateAssets": 18,
+        "migrations": 317,
+        "pending": 62,
+        "gitBlobFiles": 365
+      },
+      "utc": "2026-12-01T22:59:16.6286664Z"
+    },
+    {
+      "name": "Produktiver Ausgangsstand und Dry-Run",
+      "status": "OK",
+      "details": {
+        "dryRunPending": 62,
+        "history": 255,
+        "inventoryFingerprintsRead": true
+      },
+      "utc": "2026-12-01T22:59:41.4271892Z"
+    },
+    {
+      "name": "Nur fehlende Komponenten ergänzen",
+      "status": "TEILWEISE",
+      "details": {
+        "report": {
+          "schemaVersion": 1,
+          "purpose": "AP09_READ_ONLY_FINAL_COMPONENT_BACKUP",
+          "target": "itjcabiibuodkxayhvjq",
+          "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+          "productionReady": false,
+          "writesToProduction": false,
+          "startedUtc": "2026-12-01T22:59:41.8242142Z",
+          "status": "TEILPROBE_BLOCKER_OFFEN",
+          "steps": [
+            {
+              "name": "Fixierter Git-Stand und CLI",
+              "status": "OK",
+              "details": {
+                "gitClean": true,
+                "cli": "2.121.0",
+                "commit": "f2dfae0e3a2872167259f56924e55fadbb770668"
+              }
+            },
+            {
+              "name": "Geschützte lokale Ablage",
+              "status": "OK",
+              "details": {
+                "privateAcl": true,
+                "backupLeavesPc": false,
+                "diskProtection": "EFS",
+                "dpapiScope": "CurrentUser"
+              }
+            },
+            {
+              "name": "Produktiver Ausgangsstand",
+              "status": "OK",
+              "details": {
+                "history": 255,
+                "checkpointMatch": true
+              }
+            },
+            {
+              "name": "Edge-Rollback-Sicherung",
+              "status": "OK",
+              "details": {
+                "files": 26,
+                "runtimeRollbackTested": false,
+                "functions": 13,
+                "reusedVerified": true
+              }
+            },
+            {
+              "name": "Vollständiges Drive-Referenzinventar",
+              "status": "OK",
+              "details": {
+                "meterPhotos": 221,
+                "privateIdsNotReported": true,
+                "references": 225,
+                "documents": 4
+              }
+            },
+            {
+              "name": "Drive-Originaldateien sichern",
+              "status": "BLOCKIERT",
+              "details": {
+                "reason": "Keine bekannte lokale Google-OAuth-Anmeldung gefunden.",
+                "required": 225,
+                "downloaded": 0
+              }
+            },
+            {
+              "name": "Auth-Dashboard-Konfiguration",
+              "status": "OK",
+              "details": {
+                "configurationEncrypted": true,
+                "hookUriPresent": false,
+                "secretValuesNotReported": true,
+                "accessTokenHookEnabled": false,
+                "secretRestorationNotProven": true
+              }
+            },
+            {
+              "name": "Tatsächliche Web-Versionen",
+              "status": "OK",
+              "details": {
+                "releaseCommitVerified": false,
+                "displayVersion": "0.8.2.20",
+                "expected": "0.8.2.20",
+                "host": "test-app.a-b-i.net"
+              }
+            },
+            {
+              "name": "Tatsächliche Web-Versionen",
+              "status": "ABWEICHUNG",
+              "details": {
+                "releaseCommitVerified": false,
+                "displayVersion": "0.8.2",
+                "expected": "0.8.2.20",
+                "host": "app.a-b-i.net"
+              }
+            },
+            {
+              "name": "Wiederherstellungsumgebung – Datenträgerschutz",
+              "status": "INFO",
+              "details": {
+                "realDataRestored": false,
+                "dockerDiskAndSwapExplicitlyVerified": false,
+                "fixedVolumes": 3,
+                "bitlockerProtected": 0,
+                "allFixedVolumesProtected": false
+              }
+            },
+            {
+              "name": "Produktiver Nachkontrollwert",
+              "status": "OK",
+              "details": {
+                "checkpointMatch": true
+              }
+            }
+          ],
+          "blockers": [
+            "Keine verbindliche Produktivsicherung: Probe ohne Wartungsfenster.",
+            "Echter Restore unter nachgewiesenem Datentraegerschutz noch offen.",
+            "Endgueltiger Migrationsrunner und Ausfuehrungsfreigabe offen."
+          ],
+          "finishedUtc": "2026-12-01T23:00:26.0117548Z"
+        },
+        "exitCode": 1
+      },
+      "utc": "2026-12-01T23:00:26.0554546Z"
+    },
+    {
+      "name": "Schreibsperre des Kandidaten und Nachkontrolle",
+      "status": "OK",
+      "details": {
+        "historyUnchanged": true,
+        "businessSnapshotUnchanged": true,
+        "noWrites": true
+      },
+      "utc": "2026-12-01T23:00:32.7976529Z"
+    },
+    {
+      "name": "Letzter nachgewiesener DB-Stand",
+      "status": "INFO",
+      "details": {
+        "count": 255,
+        "exactPlannedPrefix": true,
+        "last": "20261121155022",
+        "automaticResumeAllowed": false
+      },
+      "utc": "2026-12-01T23:00:35.0128308Z"
+    }
+  ],
+  "blockers": [
+    "AP09-Freigabedatei und produktive Ausführung ausdrücklich gesperrt.",
+    "Wiederherstellung echter Daten und wirksames Wartungsfenster sind noch nicht nachgewiesen.",
+    "Neue Abschluss-SQL-Transaktion, Ziel-Edge-Deployment und Web-/MAUI-Cutover benötigen noch Freigabe-/Laufzeitnachweise.",
+    "Lokale Drive- oder Management-Anmeldung bzw. Komponentensicherung fehlt."
+  ],
+  "finishedUtc": "2026-12-01T23:00:35.1221570Z"
+}

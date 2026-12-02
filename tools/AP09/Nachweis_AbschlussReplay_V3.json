@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 4,
+  "packageRevision": 3,
+  "purpose": "AP09_LOCAL_COMPLETION_SQL_TEST",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "productionReady": false,
+  "writesToProduction": false,
+  "writesToDemo": false,
+  "realPersonalDataRestored": false,
+  "status": "REPLAY_MIT_ABWEICHUNGEN",
+  "steps": [
+    {
+      "name": "Git-Ausgangsstand und Docker",
+      "status": "OK",
+      "details": {
+        "cli": "2.121.0",
+        "gitClean": true,
+        "dockerLocal": true,
+        "portsFree": true
+      }
+    },
+    {
+      "name": "Isolierte Replay-Dateien",
+      "status": "OK",
+      "details": {
+        "pendingMigrations": 62,
+        "uniqueLocalProject": true,
+        "templateAssetsVerified": 18,
+        "baseMigrations": 255,
+        "hashesVerified": 318
+      }
+    },
+    {
+      "name": "Lokale Basismigrationen 1 bis 255",
+      "status": "OK",
+      "details": {
+        "last": "20261121155022",
+        "count": 255,
+        "realData": false
+      }
+    },
+    {
+      "name": "Synthetischer Altbestand und Vorlagenanker",
+      "status": "FEHLER",
+      "details": {
+        "errorType": "RuntimeException",
+        "scriptLine": 19,
+        "diagnostic": {
+          "operation": "Synthetische Vorlagenanker",
+          "exitCode": 3,
+          "sqlstates": [
+            "42501"
+          ],
+          "migrationFiles": [],
+          "lastSqlStep": "STORAGE_FIXTURE",
+          "failedCheck": "Externer Befehl fehlgeschlagen; Rohtext nicht im Bericht."
+        }
+      }
+    },
+    {
+      "name": "Letzter lokaler Migrationsstand",
+      "status": "INFO",
+      "details": {
+        "history": "255:20261121155022"
+      }
+    },
+    {
+      "name": "Lokale Bereinigung",
+      "status": "OK",
+      "details": {
+        "onlyOwnProject": true
+      }
+    }
+  ],
+  "startedUtc": "2026-12-01T23:16:48.2690054Z",
+  "finishedUtc": "2026-12-01T23:17:43.7568589Z"
+}

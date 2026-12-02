@@ -1,0 +1,425 @@
+{
+  "schemaVersion": 1,
+  "purpose": "AP09_STORAGE_AND_LOCAL_REPLAY",
+  "productionReady": false,
+  "writesToProduction": false,
+  "writesToDemo": false,
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "startedUtc": "2026-12-01T21:26:55.9480763Z",
+  "status": "TEILPRUEFUNGEN_MIT_ABWEICHUNGEN",
+  "results": [
+    {
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "purpose": "AP09_READ_ONLY_STORAGE_RECOVERY",
+        "target": "itjcabiibuodkxayhvjq",
+        "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+        "productionReady": false,
+        "writesToProduction": false,
+        "startedUtc": "2026-12-01T21:26:56.4274978Z",
+        "status": "PROBE_OK_WIEDERHERSTELLUNG_OFFEN",
+        "steps": [
+          {
+            "name": "Werkzeuge und fixierter Git-Stand",
+            "status": "OK",
+            "details": {
+              "gitClean": true,
+              "powershell": "7.7.0",
+              "cli": "2.121.0"
+            }
+          },
+          {
+            "name": "Isolierte Replay-Werkzeuge",
+            "status": "INFO",
+            "details": {
+              "sevenZipAvailable": false,
+              "rcloneAvailable": false,
+              "dockerRunning": true,
+              "dockerInstalled": true,
+              "psqlAvailable": false
+            }
+          },
+          {
+            "name": "Direkter SQL-Ausgangsstand",
+            "status": "OK",
+            "details": {
+              "history": 255,
+              "checkpointMatch": true,
+              "roleFingerprintMatch": true
+            }
+          },
+          {
+            "name": "Secret-Namen (keine Werte)",
+            "status": "INFO",
+            "details": {
+              "valuesVerified": false,
+              "smtpPasswordAliasPresent": false,
+              "legacySmtpPasswordPresent": true,
+              "knownNamesNotListed": [
+                "SMTP_PASSWORD",
+                "SMTP_Host",
+                "SMTP_From",
+                "SMTP_TEST_RECIPIENT",
+                "SERVICE_ROLE_KEY",
+                "SUPABASE_PUBLISHABLE_KEY",
+                "SUPABASE_SECRET_KEY"
+              ],
+              "testRecipientNamePresent": false,
+              "knownNamesPresent": [
+                "GOOGLE_DRIVE_ROOT_FOLDER_ID",
+                "GOOGLE_DRIVE_CLIENT_ID",
+                "GOOGLE_DRIVE_CLIENT_SECRET",
+                "GOOGLE_DRIVE_REFRESH_TOKEN",
+                "KGV_DOCUMENT_ARCHIVE_PASSWORD_SHA256",
+                "SMTP_HOST",
+                "SMTP_PORT",
+                "SMTP_USER",
+                "smtpPassword",
+                "SMTP_FROM",
+                "PLAYSTORE_URL",
+                "KGV_SERVICE_ROLE_KEY"
+              ]
+            }
+          },
+          {
+            "name": "Geschützte lokale Ablage",
+            "status": "OK",
+            "details": {
+              "backupLeavesPc": false,
+              "privateAcl": true,
+              "dpapiScope": "CurrentUser",
+              "diskProtection": "EFS"
+            }
+          },
+          {
+            "name": "Wiederverwendete DB-Sicherung",
+            "status": "OK",
+            "details": {
+              "files": 9,
+              "dpapiVerified": true,
+              "newDump": false,
+              "restoredToDatabase": false
+            }
+          },
+          {
+            "name": "Storage-Lesekanal",
+            "status": "OK",
+            "details": {
+              "method": "HTTPS GET",
+              "keysLogged": false,
+              "redirectsAllowed": false,
+              "targetBound": true
+            }
+          },
+          {
+            "name": "Storage-Sicherungsprobe",
+            "status": "OK",
+            "details": {
+              "restoreTested": false,
+              "objects": [
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/aufnahmebestaetigung/v1/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/aufnahmebestaetigung/v1/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/briefbogen-allgemein/v1/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/briefbogen-allgemein/v1/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/export-allgemein/v1/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/export-allgemein/v1/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/export-allgemein/v2/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/export-allgemein/v2/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/export-allgemein/v3/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/export-allgemein/v3/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/mitgliedsantrag/v1/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/mitgliedsantrag/v1/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/mitgliedsantrag/v4/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/mitgliedsantrag/v4/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/mitgliedsantrag/v5/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/mitgliedsantrag/v5/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v4/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v4/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v5/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v5/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v6/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v6/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v7/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v7/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v8/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v8/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v9/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/pachtvertrag/v9/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/wartungsvertrag-verlaengerung/v1/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/wartungsvertrag-verlaengerung/v1/template.pdf",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/wartungsvertrag/v1/field-spec.json",
+                  "lengthOk": true
+                },
+                {
+                  "encryptedVerified": true,
+                  "hashOk": true,
+                  "path": "templates/wartungsvertrag/v1/template.pdf",
+                  "lengthOk": true
+                }
+              ]
+            }
+          },
+          {
+            "name": "Direkter SQL-Nachkontrollwert",
+            "status": "OK",
+            "details": {
+              "checkpointMatch": true
+            }
+          },
+          {
+            "name": "Lokale verschlüsselte Dateien",
+            "status": "INFO",
+            "details": {
+              "dpapiBoundToPcAndUser": true,
+              "count": 32,
+              "notInClipboard": true
+            }
+          }
+        ],
+        "blockers": [
+          "Keine verbindliche Produktivsicherung: Probe ohne Wartungsfenster.",
+          "Wiederherstellung im isolierten Replay noch nachzuweisen.",
+          "Drive-Originaldateien, Auth-Konfiguration, Edge-Rollback und individuelle Rechte noch nicht vollständig abgesichert."
+        ],
+        "finishedUtc": "2026-12-01T21:27:41.4365444Z"
+      },
+      "name": "Storage"
+    },
+    {
+      "exitCode": 1,
+      "report": {
+        "purpose": "AP09_LOCAL_SYNTHETIC_REPLAY",
+        "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+        "productionReady": false,
+        "writesToProduction": false,
+        "writesToDemo": false,
+        "realPersonalDataRestored": false,
+        "status": "REPLAY_MIT_ABWEICHUNGEN",
+        "steps": [
+          {
+            "name": "Git-Ausgangsstand und Docker",
+            "status": "OK",
+            "details": {
+              "portsFree": true,
+              "dockerLocal": true,
+              "gitClean": true,
+              "cli": "2.121.0"
+            }
+          },
+          {
+            "name": "Isolierte Replay-Dateien",
+            "status": "OK",
+            "details": {
+              "pendingMigrations": 62,
+              "templateAssetsVerified": 18,
+              "baseMigrations": 255,
+              "hashesVerified": 318,
+              "uniqueLocalProject": true
+            }
+          },
+          {
+            "name": "Lokale Basismigrationen 1 bis 255",
+            "status": "OK",
+            "details": {
+              "last": "20261121155022",
+              "count": 255,
+              "realData": false
+            }
+          },
+          {
+            "name": "Synthetischer Altbestand und Vorlagenanker",
+            "status": "FEHLER",
+            "details": {
+              "diagnostic": {
+                "operation": "Synthetische Altbestandsanlage",
+                "exitCode": 3,
+                "sqlstates": [],
+                "migrationFiles": [],
+                "failedCheck": "Externer Befehl fehlgeschlagen; Rohtext nicht im Bericht."
+              },
+              "errorType": "RuntimeException",
+              "scriptLine": 19
+            }
+          },
+          {
+            "name": "Letzter lokaler Migrationsstand",
+            "status": "INFO",
+            "details": {
+              "history": "255:20261121155022"
+            }
+          },
+          {
+            "name": "Lokale Bereinigung",
+            "status": "OK",
+            "details": {
+              "onlyOwnProject": true
+            }
+          }
+        ],
+        "startedUtc": "2026-12-01T21:27:41.78356Z",
+        "finishedUtc": "2026-12-01T21:28:40.6309225Z"
+      },
+      "name": "Replay"
+    }
+  ],
+  "blockers": [
+    "Echte Datenbank-Wiederherstellung noch nicht nachgewiesen.",
+    "Finale konsistente Sicherung im Wartungsfenster einschließlich Drive-Dateien, Auth-Konfiguration und Edge-Rollback offen.",
+    "Individuelle Rechtefreigabe und finaler Migrationsrunner offen."
+  ],
+  "finishedUtc": "2026-12-01T21:28:40.6845545Z"
+}

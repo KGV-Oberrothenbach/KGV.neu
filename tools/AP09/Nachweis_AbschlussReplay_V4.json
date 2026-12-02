@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 4,
+  "packageRevision": 4,
+  "purpose": "AP09_LOCAL_COMPLETION_SQL_TEST",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "productionReady": false,
+  "writesToProduction": false,
+  "writesToDemo": false,
+  "realPersonalDataRestored": false,
+  "status": "ABSCHLUSS_SQL_LOKAL_OK_ECHTER_RESTORE_OFFEN",
+  "steps": [
+    {
+      "name": "Git-Ausgangsstand und Docker",
+      "status": "OK",
+      "details": {
+        "gitClean": true,
+        "portsFree": true,
+        "dockerLocal": true,
+        "cli": "2.121.0"
+      }
+    },
+    {
+      "name": "Isolierte Replay-Dateien",
+      "status": "OK",
+      "details": {
+        "templateAssetsVerified": 18,
+        "hashesVerified": 318,
+        "uniqueLocalProject": true,
+        "pendingMigrations": 62,
+        "baseMigrations": 255
+      }
+    },
+    {
+      "name": "Lokale Basismigrationen 1 bis 255",
+      "status": "OK",
+      "details": {
+        "realData": false,
+        "count": 255,
+        "last": "20261121155022"
+      }
+    },
+    {
+      "name": "Synthetischer Altbestand inklusive Foto-Schutz",
+      "status": "OK",
+      "details": {
+        "appUsers": 11,
+        "syntheticPhotoReferences": 221,
+        "documents": 4,
+        "serviceContextReset": true,
+        "parcels": 80,
+        "meters": 112,
+        "photoGuardNegativePassed": true,
+        "authUsers": 12,
+        "synthetic": true,
+        "members": 97
+      }
+    },
+    {
+      "name": "Synthetischer Vorlagenkatalog",
+      "status": "OK",
+      "details": {
+        "activeTemplates": 7,
+        "synthetic": true,
+        "catalogRows": 18
+      }
+    },
+    {
+      "name": "Lokale Storage-Ausgangsfixture ueber API",
+      "status": "OK",
+      "details": {
+        "oldAssetsUploadedAndVerified": 2,
+        "removedLocalFixtures": 8,
+        "retainedMetadataOnly": 30,
+        "expectedPaths": 32,
+        "localOnly": true,
+        "noStorageSqlWrites": true,
+        "storageTriggersUnchanged": true
+      }
+    },
+    {
+      "name": "Lokale Vorlagendateien vor Migrationsstart",
+      "status": "OK",
+      "details": {
+        "replacedLocalFixtures": 0,
+        "metadataVerified": 18,
+        "uploaded": 18,
+        "newObjects": 18,
+        "localOnly": true,
+        "downloadVerified": 18
+      }
+    },
+    {
+      "name": "Replay der 62 ausstehenden Migrationen",
+      "status": "OK",
+      "details": {
+        "pendingApplied": 62,
+        "total": 317,
+        "last": "20261201171512"
+      }
+    },
+    {
+      "name": "Nachkontrolle des synthetischen Bestands",
+      "status": "OK",
+      "details": {
+        "v6StillStaged": true,
+        "realDataRestored": false,
+        "legacyMasksPreserved": true,
+        "roles": [
+          {
+            "role": "vorstand",
+            "rightRows": 55,
+            "allowed": 3,
+            "allowedCodes": [
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vorgang.lesen"
+            ],
+            "account": "A01"
+          },
+          {
+            "role": "mitglied",
+            "rightRows": 55,
+            "allowed": 0,
+            "allowedCodes": [],
+            "account": "A02"
+          },
+          {
+            "role": "mitglied",
+            "rightRows": 55,
+            "allowed": 0,
+            "allowedCodes": [],
+            "account": "A03"
+          },
+          {
+            "role": "vorstand",
+            "rightRows": 55,
+            "allowed": 6,
+            "allowedCodes": [
+              "ablesung.einstellungen",
+              "dokumentwirkung.verwalten",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vereinsfunktion.verwalten",
+              "vorgang.lesen"
+            ],
+            "account": "A04"
+          },
+          {
+            "role": "mitglied",
+            "rightRows": 55,
+            "allowed": 0,
+            "allowedCodes": [],
+            "account": "A05"
+          },
+          {
+            "role": "vorstand_schriftfuehrer",
+            "rightRows": 55,
+            "allowed": 7,
+            "allowedCodes": [
+              "bekanntmachung.verwalten",
+              "dokument.verwalten",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "serienbrief.erstellen",
+              "vereinsunterlagen.verwalten",
+              "vorgang.lesen"
+            ],
+            "account": "A06"
+          },
+          {
+            "role": "mitglied",
+            "rightRows": 55,
+            "allowed": 0,
+            "allowedCodes": [],
+            "account": "A07"
+          },
+          {
+            "role": "vorstand",
+            "rightRows": 55,
+            "allowed": 6,
+            "allowedCodes": [
+              "ablesung.einstellungen",
+              "dokumentwirkung.verwalten",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vereinsfunktion.verwalten",
+              "vorgang.lesen"
+            ],
+            "account": "A08"
+          },
+          {
+            "role": "vorstand",
+            "rightRows": 55,
+            "allowed": 3,
+            "allowedCodes": [
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vorgang.lesen"
+            ],
+            "account": "A09"
+          },
+          {
+            "role": "vorstand_kassenwart",
+            "rightRows": 55,
+            "allowed": 6,
+            "allowedCodes": [
+              "finanzen.lesen",
+              "finanzen.rechnungen",
+              "jahresabschluss.vorbereiten",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vorgang.lesen"
+            ],
+            "account": "A10"
+          },
+          {
+            "role": "bauausschuss",
+            "rightRows": 55,
+            "allowed": 14,
+            "allowedCodes": [
+              "arbeitsstunden.lesen",
+              "auswertung.lesen",
+              "begehung.verwalten",
+              "benutzer.lesen",
+              "benutzer.verwalten",
+              "berechtigungen.lesen",
+              "berechtigungen.verwalten",
+              "dokument.lesen",
+              "finanzen.lesen",
+              "mitglied.lesen",
+              "parzelle.lesen",
+              "vereinsdaten.alle_lesen",
+              "vorgang.lesen",
+              "zaehler.lesen"
+            ],
+            "account": "A11"
+          }
+        ],
+        "countsPreserved": true,
+        "protectedAdminPreserved": true
+      }
+    },
+    {
+      "name": "Rollback nach erzwungenem Fehler im Abschluss",
+      "status": "OK",
+      "details": {
+        "unchangedRoleCatalogAudit": true,
+        "onlyLocal": true,
+        "lateFailureRejected": true
+      }
+    },
+    {
+      "name": "Lokale Abschluss-SQL-Transaktion",
+      "status": "OK",
+      "details": {
+        "v6Active": true,
+        "roleA09": "bauausschuss",
+        "targetSqlUnchanged": true,
+        "oldStorageBytesSimulated": true,
+        "activeTemplates": 7,
+        "catalog": 27,
+        "identityAnchorsSynthetic": true,
+        "historicalCatalogAdded": 5,
+        "storageMetadata": 50
+      }
+    },
+    {
+      "name": "Wiederholung der Abschluss-SQL-Transaktion",
+      "status": "OK",
+      "details": {
+        "unchangedRoleCatalogAudit": true
+      }
+    },
+    {
+      "name": "Negativtest und Transaktionsschutz",
+      "status": "OK",
+      "details": {
+        "unchangedRoleCatalogAudit": true,
+        "wrongIdentityRejected": true,
+        "onlyLocal": true
+      }
+    },
+    {
+      "name": "Letzter lokaler Migrationsstand",
+      "status": "INFO",
+      "details": {
+        "history": "317:20261201171512"
+      }
+    },
+    {
+      "name": "Lokale Bereinigung",
+      "status": "OK",
+      "details": {
+        "onlyOwnProject": true
+      }
+    }
+  ],
+  "startedUtc": "2026-12-01T23:24:37.8320807Z",
+  "finishedUtc": "2026-12-01T23:25:54.2160426Z"
+}

@@ -1,0 +1,402 @@
+{
+  "schemaVersion": 3,
+  "packageRevision": 3,
+  "purpose": "AP09_READ_ONLY_PREFLIGHT",
+  "createdUtc": "2026-12-01T20:41:40.2705767Z",
+  "productionReady": false,
+  "writesToProduction": false,
+  "target": "itjcabiibuodkxayhvjq",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "status": "VORPRUEFUNG_MIT_ABWEICHUNGEN",
+  "steps": [
+    {
+      "name": "Paket und Werkzeuge",
+      "status": "OK",
+      "details": {
+        "cli": "2.121.0",
+        "powershell": "7.7.0"
+      }
+    },
+    {
+      "name": "GitHub- und Git-Iststand",
+      "status": "OK",
+      "details": {
+        "clean": true,
+        "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+        "branch": "main"
+      }
+    },
+    {
+      "name": "Isolierte Migrationsdateien und Integrität",
+      "status": "OK",
+      "details": {
+        "pendingManifestHashes": 62,
+        "lineConversionDisabled": true,
+        "total": 317,
+        "archiveBlobHashes": 318,
+        "pending": 62
+      }
+    },
+    {
+      "name": "Lokale Vorlagendateien",
+      "status": "OK",
+      "details": [
+        {
+          "path": "KGV.Core/Templates/export-zaehler-eichfaelligkeit-hoch/v1/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 2913357,
+          "actualSize": 2913357,
+          "expectedSha256": "5a4084156a6cf94e8879932cace7afc705408cbf82d2492c8a532eb1bb75ad7d",
+          "actualSha256": "5a4084156a6cf94e8879932cace7afc705408cbf82d2492c8a532eb1bb75ad7d",
+          "sourceSize": 2913357,
+          "sourceSha256": "5a4084156a6cf94e8879932cace7afc705408cbf82d2492c8a532eb1bb75ad7d",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/export-zaehler-eichfaelligkeit-hoch/v1/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 573,
+          "actualSize": 573,
+          "expectedSha256": "62a19aabf50dd50d0fc32296bc26d5382f49d06c22cc9abea79a876449ff0b75",
+          "actualSha256": "62a19aabf50dd50d0fc32296bc26d5382f49d06c22cc9abea79a876449ff0b75",
+          "sourceSize": 573,
+          "sourceSha256": "62a19aabf50dd50d0fc32296bc26d5382f49d06c22cc9abea79a876449ff0b75",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/export-zaehler-eichfaelligkeit-quer/v1/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 2913075,
+          "actualSize": 2913075,
+          "expectedSha256": "05c43ad11087a083d3164be803653dc8f0ddee39911befad029fdd4197727c0b",
+          "actualSha256": "05c43ad11087a083d3164be803653dc8f0ddee39911befad029fdd4197727c0b",
+          "sourceSize": 2913075,
+          "sourceSha256": "05c43ad11087a083d3164be803653dc8f0ddee39911befad029fdd4197727c0b",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/export-zaehler-eichfaelligkeit-quer/v1/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 573,
+          "actualSize": 573,
+          "expectedSha256": "52550ff3b5468f047b87f28b746e723d4627575eec0d8f7ee9fae373b7abf11f",
+          "actualSha256": "52550ff3b5468f047b87f28b746e723d4627575eec0d8f7ee9fae373b7abf11f",
+          "sourceSize": 573,
+          "sourceSha256": "52550ff3b5468f047b87f28b746e723d4627575eec0d8f7ee9fae373b7abf11f",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/mitgliedsantrag/v2/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 8530024,
+          "actualSize": 8530024,
+          "expectedSha256": "cfce324bff09d2a38b97e92f54c2cc1b798c2418e3ee0a7a7076344af2911221",
+          "actualSha256": "cfce324bff09d2a38b97e92f54c2cc1b798c2418e3ee0a7a7076344af2911221",
+          "sourceSize": 8530024,
+          "sourceSha256": "cfce324bff09d2a38b97e92f54c2cc1b798c2418e3ee0a7a7076344af2911221",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/mitgliedsantrag/v2/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 9076,
+          "actualSize": 9076,
+          "expectedSha256": "99aa5b9478758d6595486b63d92864e9c6ec8ebd22fc02baef299a08a2ca1cfd",
+          "actualSha256": "99aa5b9478758d6595486b63d92864e9c6ec8ebd22fc02baef299a08a2ca1cfd",
+          "sourceSize": 8581,
+          "sourceSha256": "3acac7618043bbcbaf028deae9d1c44050d4166c23a52f971cc346652ed7336a",
+          "reconstruction": "EXAKT_LF_ZU_CRLF"
+        },
+        {
+          "path": "KGV.Core/Templates/mitgliedsantrag/v6/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 2846067,
+          "actualSize": 2846067,
+          "expectedSha256": "26a41188c00f4efdefa9a66b448ef21f34354ae79d2d734690edcd8e13e4a5ac",
+          "actualSha256": "26a41188c00f4efdefa9a66b448ef21f34354ae79d2d734690edcd8e13e4a5ac",
+          "sourceSize": 2846067,
+          "sourceSha256": "26a41188c00f4efdefa9a66b448ef21f34354ae79d2d734690edcd8e13e4a5ac",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/mitgliedsantrag/v6/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 7621,
+          "actualSize": 7621,
+          "expectedSha256": "ddab85527e4a6a728ac93e6f75c4cee7affdd61460855dab3bf8f1b48eb464a6",
+          "actualSha256": "ddab85527e4a6a728ac93e6f75c4cee7affdd61460855dab3bf8f1b48eb464a6",
+          "sourceSize": 7621,
+          "sourceSha256": "ddab85527e4a6a728ac93e6f75c4cee7affdd61460855dab3bf8f1b48eb464a6",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/pachtvertrag/v1/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 178772,
+          "actualSize": 178772,
+          "expectedSha256": "d532c57f9c7efc0164bbb96d0972d80fb5bb7d1880878cd0ef81e7f1c6f93a8c",
+          "actualSha256": "d532c57f9c7efc0164bbb96d0972d80fb5bb7d1880878cd0ef81e7f1c6f93a8c",
+          "sourceSize": 178772,
+          "sourceSha256": "d532c57f9c7efc0164bbb96d0972d80fb5bb7d1880878cd0ef81e7f1c6f93a8c",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/pachtvertrag/v1/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 2428,
+          "actualSize": 2428,
+          "expectedSha256": "10be3daff4f55c1c6691117187f576604c6500676b556fd76622d335492796fd",
+          "actualSha256": "10be3daff4f55c1c6691117187f576604c6500676b556fd76622d335492796fd",
+          "sourceSize": 2428,
+          "sourceSha256": "10be3daff4f55c1c6691117187f576604c6500676b556fd76622d335492796fd",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/pachtvertrag/v11/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 2848131,
+          "actualSize": 2848131,
+          "expectedSha256": "d51dd0145988778dde7827baf4f4e812350300dba4b96c3c61fb2c7d07838fef",
+          "actualSha256": "d51dd0145988778dde7827baf4f4e812350300dba4b96c3c61fb2c7d07838fef",
+          "sourceSize": 2848131,
+          "sourceSha256": "d51dd0145988778dde7827baf4f4e812350300dba4b96c3c61fb2c7d07838fef",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/pachtvertrag/v11/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 9364,
+          "actualSize": 9364,
+          "expectedSha256": "a5de97a56203b0e2b1671be179dd3b331f20af7e168c7f5f14f750ed37b8c33a",
+          "actualSha256": "a5de97a56203b0e2b1671be179dd3b331f20af7e168c7f5f14f750ed37b8c33a",
+          "sourceSize": 9364,
+          "sourceSha256": "a5de97a56203b0e2b1671be179dd3b331f20af7e168c7f5f14f750ed37b8c33a",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/pachtvertrag/v2/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 147776,
+          "actualSize": 147776,
+          "expectedSha256": "bf97836eda617fc31bac5fee7ee2ddda7b47c60f0b29d8398776be8261db693e",
+          "actualSha256": "bf97836eda617fc31bac5fee7ee2ddda7b47c60f0b29d8398776be8261db693e",
+          "sourceSize": 147776,
+          "sourceSha256": "bf97836eda617fc31bac5fee7ee2ddda7b47c60f0b29d8398776be8261db693e",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/pachtvertrag/v2/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 3663,
+          "actualSize": 3663,
+          "expectedSha256": "b669d7eee42809079f827fc76f1d03e1cc9bbc2570870e8963de278c99d4330f",
+          "actualSha256": "b669d7eee42809079f827fc76f1d03e1cc9bbc2570870e8963de278c99d4330f",
+          "sourceSize": 3663,
+          "sourceSha256": "b669d7eee42809079f827fc76f1d03e1cc9bbc2570870e8963de278c99d4330f",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/wartungsvertrag/v3/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 2852456,
+          "actualSize": 2852456,
+          "expectedSha256": "e5f72672f12eab457369be1f4c712da3094f0e5a2da9b91a048b6f22dff8a64a",
+          "actualSha256": "e5f72672f12eab457369be1f4c712da3094f0e5a2da9b91a048b6f22dff8a64a",
+          "sourceSize": 2852456,
+          "sourceSha256": "e5f72672f12eab457369be1f4c712da3094f0e5a2da9b91a048b6f22dff8a64a",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/wartungsvertrag/v3/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 3176,
+          "actualSize": 3176,
+          "expectedSha256": "a4631d6a3c5f07986df338e1f68c072b9a0dd157f567c5a41dff353392e2cc55",
+          "actualSha256": "a4631d6a3c5f07986df338e1f68c072b9a0dd157f567c5a41dff353392e2cc55",
+          "sourceSize": 3176,
+          "sourceSha256": "a4631d6a3c5f07986df338e1f68c072b9a0dd157f567c5a41dff353392e2cc55",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/wartungsvertrag-verlaengerung/v3/template.pdf",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 2847612,
+          "actualSize": 2847612,
+          "expectedSha256": "6771dfe6a902d366e660b353b593a4f8a83995ce4fce5e4b44735087caac0df5",
+          "actualSha256": "6771dfe6a902d366e660b353b593a4f8a83995ce4fce5e4b44735087caac0df5",
+          "sourceSize": 2847612,
+          "sourceSha256": "6771dfe6a902d366e660b353b593a4f8a83995ce4fce5e4b44735087caac0df5",
+          "reconstruction": "KEINE"
+        },
+        {
+          "path": "KGV.Core/Templates/wartungsvertrag-verlaengerung/v3/field-spec.json",
+          "exists": true,
+          "lengthOk": true,
+          "sha256Ok": true,
+          "expectedSize": 2272,
+          "actualSize": 2272,
+          "expectedSha256": "2805ee3cab5eaa30d8e469ab80fd38721062a92c8e1a832b8daf825fa2e2cd81",
+          "actualSha256": "2805ee3cab5eaa30d8e469ab80fd38721062a92c8e1a832b8daf825fa2e2cd81",
+          "sourceSize": 2272,
+          "sourceSha256": "2805ee3cab5eaa30d8e469ab80fd38721062a92c8e1a832b8daf825fa2e2cd81",
+          "reconstruction": "KEINE"
+        }
+      ]
+    },
+    {
+      "name": "Lesende Supabase-Verknüpfung",
+      "status": "OK",
+      "details": {
+        "target": "itjcabiibuodkxayhvjq",
+        "isolatedWorkdir": true
+      }
+    },
+    {
+      "name": "Tatsächliche Migrationshistorie",
+      "status": "ABWEICHUNG",
+      "details": {
+        "knownRowShapes": [
+          "U+0020;U+0020;U+0020;XVVVVXU+0020;U+007C;U+0020;XVVVVXU+0020;U+007C;U+0020;X0000U+002D;00U+002D;00U+0020;00U+003A;00U+003A;00XU+0020;",
+          "U+0020;U+0020;U+0020;XVVVVXU+0020;U+007C;U+0020;XVVVVXU+0020;U+007C;U+0020;X0000U+002D;00U+002D;00U+0020;00U+003A;00U+003A;00XU+0020;",
+          "U+0020;U+0020;U+0020;XVVVVXU+0020;U+007C;U+0020;XU+0020;XU+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+0020;U+007C;U+0020;X0000U+002D;00U+002D;00U+0020;00U+003A;00U+003A;00XU+0020;"
+        ],
+        "outputLineCount": 326,
+        "historyVerifiedByCli": false,
+        "remote": 0,
+        "local": 0,
+        "independentBaselineMd5": "1e26e9b8a81757fee907547bf7d8f94f"
+      }
+    },
+    {
+      "name": "Nicht mutierender CLI-Dry-Run",
+      "status": "OK",
+      "details": {
+        "sqlExecuted": false,
+        "pending": [
+          "20261121201734_ap02a_shadow_fachrechte_2_0.sql",
+          "20261121204118_ap02_1b_role_management_rpcs.sql",
+          "20261121204524_ap02_2_central_effective_rights.sql",
+          "20261121213910_ap02_4a_legacy_user_rights_gate.sql",
+          "20261121220403_ap02_4c_effective_rights_member_link_guard.sql",
+          "20261121220901_ap02_4d_member_read_scope_stage.sql",
+          "20261121221325_ap02_4e_member_rls_v2_cutover.sql",
+          "20261121222300_ap02_4f0_vereinsfunktionen_labels.sql",
+          "20261121223111_ap02_4f1_bauausschuss_konsolidierung.sql",
+          "20261121223640_ap02_4f2a_bestands_hauptrollen.sql",
+          "20261121230038_ap02_4g1_rls_fachrechte_v2.sql",
+          "20261121230239_ap02_4g2_scope_and_finalization_guards.sql",
+          "20261121231042_ap02_4h1_named_business_rpc_guards.sql",
+          "20261121231803_ap02_4h2_remaining_legacy_rpc_cutover.sql",
+          "20261121231913_ap02_4h3_views_and_contract_number_guard.sql",
+          "20261121232610_ap02_4h4_service_actor_rights_v2.sql",
+          "20261121233322_ap02_4l_disable_legacy_permission_paths.sql",
+          "20261121233427_ap02_4l1_legacy_member_read_delegate.sql",
+          "20261121233733_ap02_4l2_kommunikationsvorgang_object_scope.sql",
+          "20261121235430_ap02_final_indirect_rls_guards.sql",
+          "20261121235759_ap02_final_last_legacy_admin_policy_cleanup.sql",
+          "20261122002958_ap03_aufnahmebestaetigung_service_only.sql",
+          "20261122004343_ap03_current_membership_rights_and_board_guards.sql",
+          "20261122095500_fr2_04_parzelle_belegung_rls_write_split.sql",
+          "20261122100600_fr2_04_protocol_guards.sql",
+          "20261122104053_fr2_04_historical_rights_fail_closed.sql",
+          "20261122140707_fr2_04_signaturstart_retry_recovery.sql",
+          "20261122141612_fr2_04_preassignment_lease_link.sql",
+          "20261122142232_fr2_04_prepared_pachtabschluss_idempotent_return.sql",
+          "20261122190917_fr2_05_meter_reading_rfid_rights.sql",
+          "20261122235600_fr2_06_finance_rights_cutover.sql",
+          "20261124155223_fr2_07_work_hours_assignment_rights_cutover.sql",
+          "20261124173955_fr2_08_document_security_cutover.sql",
+          "20261124192619_fr209_vorgaenge_kommunikation.sql",
+          "20261124205315_fr2_10_vereinsverwaltung.sql",
+          "20261124215220_fr211_export_security.sql",
+          "20261125190037_fr212_user_permissions_session.sql",
+          "20261125212731_fr2_security_s01_s02_identity_session_acl.sql",
+          "20261126211117_fr2_rb04_meter_rpc_acl.sql",
+          "20261126211737_fr2_rb04b_helper_rpc_acl.sql",
+          "20261126212839_fr2_rb04cd_internal_rpc_acl.sql",
+          "20261126215018_fr2_rb04d2_lock_scope.sql",
+          "20261127161129_fr2_rb04d3_contact_session.sql",
+          "20261127164601_fr2_rb04d4_authorization_precheck.sql",
+          "20261127170048_fr2_rb04d5_rls_session.sql",
+          "20261127215426_ap08_jae_rls_perf.sql",
+          "20261127223512_ap07_renewal_retry_alias.sql",
+          "20261127224942_ap07_archive_verified_session.sql",
+          "20261127231933_ap07_aftercare_local_date.sql",
+          "20261128201926_ap08_renewal_template_version.sql",
+          "20261128210304_ap08_verified_contract_templates.sql",
+          "20261128214353_ap08_terminal_discarded_contracts.sql",
+          "20261128215705_ap08_pv_completion_retry.sql",
+          "20261128221143_ap08_reject_stale_lease_revision.sql",
+          "20261128224816_ap08_pin_membership_application_version.sql",
+          "20261128225417_ap08_membership_v6_decision_documents.sql",
+          "20261128230120_ap08_stage_membership_application_v6.sql",
+          "20261128231302_ap08_allow_separate_v6_secondary_application.sql",
+          "20261129090006_ap08_decision_dispatch_claim.sql",
+          "20261129143946_ap08_v6_manual_representative_resume.sql",
+          "20261129221709_ap08_admin_standard_read_rights.sql",
+          "20261201171512_ap08_mitglied_rls_returning.sql"
+        ]
+      }
+    },
+    {
+      "name": "Lesender Web-Erreichbarkeitstest",
+      "status": "ERREICHBAR",
+      "details": {
+        "deploymentVersionVerified": false,
+        "url": "https://test-app.a-b-i.net",
+        "expectedVersionInHtml": false,
+        "httpStatus": 200
+      }
+    },
+    {
+      "name": "Lesender Web-Erreichbarkeitstest",
+      "status": "ERREICHBAR",
+      "details": {
+        "deploymentVersionVerified": false,
+        "url": "https://app.a-b-i.net",
+        "expectedVersionInHtml": false,
+        "httpStatus": 200
+      }
+    }
+  ],
+  "blockers": [
+    "Freigabe der individuellen Fachrechte und der ungeschützten Altkonten fehlt.",
+    "Migrations-Replay mit produktionsähnlichem Ausgangsbestand fehlt.",
+    "Sicherung, Wiederherstellung, Komponentenbereitstellung und finale Nachkontrolle noch nicht ausführungsreif."
+  ],
+  "finishedUtc": "2026-12-01T20:41:58.4720293Z"
+}

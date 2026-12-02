@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "purpose": "AP09_READ_ONLY_COMBINED_BACKUP_REHEARSAL",
+  "target": "itjcabiibuodkxayhvjq",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "productionReady": false,
+  "writesToProduction": false,
+  "startedUtc": "2026-12-01T23:35:32.0217375Z",
+  "status": "KOMBINIERTE_SICHERUNG_OK_RESTORE_OFFEN",
+  "steps": [
+    {
+      "name": "Werkzeuge und fixierter Git-Stand",
+      "status": "OK",
+      "details": {
+        "cli": "2.121.0",
+        "gitClean": true,
+        "powershell": "7.7.0"
+      }
+    },
+    {
+      "name": "Isolierte Replay-Werkzeuge",
+      "status": "INFO",
+      "details": {
+        "sevenZipAvailable": false,
+        "dockerInstalled": true,
+        "dockerRunning": true,
+        "psqlAvailable": false,
+        "rcloneAvailable": false
+      }
+    },
+    {
+      "name": "Direkter SQL-Ausgangsstand",
+      "status": "OK",
+      "details": {
+        "checkpointMatch": true,
+        "roleFingerprintMatch": true,
+        "history": 255
+      }
+    },
+    {
+      "name": "Geschützte lokale Ablage",
+      "status": "OK",
+      "details": {
+        "diskProtection": "EFS",
+        "dpapiScope": "CurrentUser",
+        "backupLeavesPc": false,
+        "privateAcl": true
+      }
+    },
+    {
+      "name": "Schemaübergreifende Zusatzsicherung",
+      "status": "OK",
+      "details": {
+        "restoreTested": false,
+        "files": 2
+      }
+    },
+    {
+      "name": "Bestandsvergleich während Zusatzsicherung",
+      "status": "OK",
+      "details": {
+        "fingerprintsMatch": true,
+        "writesToProduction": false
+      }
+    },
+    {
+      "name": "Direkter SQL-Nachkontrollwert",
+      "status": "OK",
+      "details": {
+        "checkpointMatch": true
+      }
+    },
+    {
+      "name": "Lokale verschlüsselte Dateien",
+      "status": "INFO",
+      "details": {
+        "notInClipboard": true,
+        "count": 2,
+        "dpapiBoundToPcAndUser": true
+      }
+    },
+    {
+      "name": "Datenträgerschutz – lesende Diagnose",
+      "status": "INFO",
+      "details": {
+        "pageFileVolumes": [
+          "C:"
+        ],
+        "volumes": [
+          {
+            "protectionStatus": null,
+            "conversionStatus": null,
+            "verifiedProtected": false,
+            "drive": "C:"
+          },
+          {
+            "protectionStatus": null,
+            "conversionStatus": null,
+            "verifiedProtected": false,
+            "drive": "G:"
+          },
+          {
+            "protectionStatus": null,
+            "conversionStatus": null,
+            "verifiedProtected": false,
+            "drive": "H:"
+          }
+        ],
+        "realDataRestored": false,
+        "dockerDiskAndSwapExplicitlyVerified": false,
+        "providerAvailable": false,
+        "pageFileVolumesProtected": false,
+        "elevated": false
+      }
+    }
+  ],
+  "blockers": [
+    "Keine verbindliche Produktivsicherung: Probe ohne Wartungsfenster.",
+    "Wiederherstellung im isolierten Replay noch nachzuweisen.",
+    "Unabhängige Recovery-Kopie und nachgewiesene Restore-Umgebung offen."
+  ],
+  "finishedUtc": "2026-12-01T23:36:27.2338661Z"
+}

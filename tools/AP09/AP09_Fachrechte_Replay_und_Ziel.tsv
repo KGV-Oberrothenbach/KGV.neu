@@ -1,0 +1,12 @@
+Konto	Altrolle	Replay_Hauptrolle	Ziel_Hauptrolle	Admin_Zusatzrolle	Replay_globale_Rechte	Replay_Rechtecodes	Alt_Grant	Alt_Revoke	Entscheidung
+A01	vorstand	vorstand	vorstand		3	mitglied.lesen,parzelle.lesen,vorgang.lesen	524288	224288	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A02	user	mitglied	mitglied		0		0	0	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A03	user	mitglied	mitglied		0		0	0	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A04	vorstand	vorstand	vorstand		6	ablesung.einstellungen,dokumentwirkung.verwalten,mitglied.lesen,parzelle.lesen,vereinsfunktion.verwalten,vorgang.lesen	0	0	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A05	user	mitglied	mitglied		0		0	0	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A06	vorstand	vorstand_schriftfuehrer	vorstand_schriftfuehrer		7	bekanntmachung.verwalten,dokument.verwalten,mitglied.lesen,parzelle.lesen,serienbrief.erstellen,vereinsunterlagen.verwalten,vorgang.lesen	524288	224288	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A07	admin	mitglied	mitglied		0		4288	0	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A08	admin	vorstand	vorstand		6	ablesung.einstellungen,dokumentwirkung.verwalten,mitglied.lesen,parzelle.lesen,vereinsfunktion.verwalten,vorgang.lesen	0	0	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A09	vorstand	vorstand	bauausschuss		3	mitglied.lesen,parzelle.lesen,vorgang.lesen	0	0	A09: gezielte Korrektur nach Identitaetspruefung; keine individuellen Overrides
+A10	vorstand	vorstand_kassenwart	vorstand_kassenwart		6	finanzen.lesen,finanzen.rechnungen,jahresabschluss.vorbereiten,mitglied.lesen,parzelle.lesen,vorgang.lesen	0	0	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument
+A11	admin	bauausschuss	bauausschuss	admin	14	arbeitsstunden.lesen,auswertung.lesen,begehung.verwalten,benutzer.lesen,benutzer.verwalten,berechtigungen.lesen,berechtigungen.verwalten,dokument.lesen,finanzen.lesen,mitglied.lesen,parzelle.lesen,vereinsdaten.alle_lesen,vorgang.lesen,zaehler.lesen	0	0	Altmasken erhalten; keine automatische Uebersetzung vor Vorstandsdokument

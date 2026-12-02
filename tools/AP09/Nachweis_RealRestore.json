@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "purpose": "AP09_ISOLATED_REAL_SQL_RESTORE",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "target": "itjcabiibuodkxayhvjq",
+  "productionReady": false,
+  "writesToProduction": false,
+  "writesToDemo": false,
+  "realDataRestored": true,
+  "storageObjectsRestored": false,
+  "roleAttributesRestored": false,
+  "status": "REALER_SQL_RESTORE_OK_STORAGE_BYTES_NUR_VERIFIZIERT",
+  "steps": [
+    {
+      "name": "Lokale Datenträger und Swap",
+      "status": "OK",
+      "details": {
+        "dockerRegistryVerified": true,
+        "dockerVhdOnC": true,
+        "pageFilesOnC": true,
+        "actualWslSwapFileIndependentlyVerified": false,
+        "noCustomSwap": true,
+        "bitlockerC": true,
+        "defaultWslSwapLocationOnC": true
+      }
+    },
+    {
+      "name": "Verifizierte lokale Sicherungen",
+      "status": "OK",
+      "details": {
+        "rolesDumpVerified": true,
+        "copyTables": 127,
+        "oldStorageFilesVerified": 32,
+        "noUpload": true,
+        "schemaAndDataVerified": true
+      }
+    },
+    {
+      "name": "Netzwerkisolierter PostgreSQL-Container",
+      "status": "OK",
+      "details": {
+        "networkNone": true,
+        "unixSocketOnly": true,
+        "postgresVersion": "17.6",
+        "noPublishedPorts": true,
+        "imageLocalOnly": true,
+        "noContainerLogging": true,
+        "noHostBindMounts": true,
+        "tmpfs": true
+      }
+    },
+    {
+      "name": "Lokale Rollen- und Extension-Grundlage",
+      "status": "OK",
+      "details": {
+        "roleNamesRecreated": true,
+        "originalRoleAttributesNotRestored": true,
+        "noLoginCredentialsCopied": true
+      }
+    },
+    {
+      "name": "Wiederherstellung des kombinierten Schemas",
+      "status": "OK",
+      "details": {
+        "fourSchemasPresent": true,
+        "originalDumpExecuted": true
+      }
+    },
+    {
+      "name": "Wiederherstellung des kombinierten Daten-Dumps",
+      "status": "OK",
+      "details": {
+        "replicationRoleReset": true,
+        "localOnly": true,
+        "oneTransaction": true,
+        "originalDumpExecuted": true
+      }
+    },
+    {
+      "name": "Vollständiger COPY-Inhaltsvergleich",
+      "status": "OK",
+      "details": {
+        "allCopyRowsByteEquivalent": true,
+        "tables": 127,
+        "rows": 1635,
+        "privateHashesNotReported": true
+      }
+    },
+    {
+      "name": "Unabhängige Bestands- und Fremdschlüsselkontrolle",
+      "status": "OK",
+      "details": {
+        "validatedForeignKeysChecked": 221,
+        "baselineMatched": true,
+        "roleFingerprintMatches": true,
+        "migrationHistory": 255,
+        "originalUnvalidatedForeignKeys": 0
+      }
+    },
+    {
+      "name": "Lokale Bereinigung",
+      "status": "OK",
+      "details": {
+        "tmpfsRemoved": true,
+        "originalBackupsUnchanged": true,
+        "onlyOwnContainer": true
+      }
+    }
+  ],
+  "startedUtc": "2026-12-01T23:59:51.7557523Z",
+  "finishedUtc": "2026-12-02T00:00:21.1999429Z"
+}

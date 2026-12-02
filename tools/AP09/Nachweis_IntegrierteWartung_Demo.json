@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "purpose": "AP09_DEMO_INTEGRIERTE_WARTUNGSPROBE",
+  "target": "ymxhszxfutjnljiuciyj",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "runId": "d6b8c174e2fc8d61",
+  "maintenanceRunId": "2cb8bba8b1ceaebbe7841261bb3f7829",
+  "writesToProduction": false,
+  "startedUtc": "2026-12-02T13:41:51.638Z",
+  "status": "BLOCKED",
+  "steps": [
+    {
+      "name": "GIT_SOURCE_COMMIT",
+      "pass": true,
+      "utc": "2026-12-02T13:41:51.705Z"
+    },
+    {
+      "name": "CLI_PINNED",
+      "pass": true,
+      "utc": "2026-12-02T13:41:53.988Z"
+    },
+    {
+      "name": "HISTORY_PRECONDITION",
+      "pass": true,
+      "utc": "2026-12-02T13:41:56.915Z"
+    },
+    {
+      "name": "TWO_EXISTING_JWTS",
+      "pass": true,
+      "utc": "2026-12-02T13:42:06.932Z"
+    },
+    {
+      "name": "FIXTURE_SETUP",
+      "pass": true,
+      "utc": "2026-12-02T13:42:09.997Z"
+    },
+    {
+      "name": "STORAGE_FIXTURE_CREATED",
+      "pass": true,
+      "http": 200,
+      "utc": "2026-12-02T13:42:10.317Z"
+    },
+    {
+      "name": "SIGNED_UPLOAD_PREPARED",
+      "pass": true,
+      "http": 200,
+      "utc": "2026-12-02T13:42:10.548Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-complete-prepared-lease-contract",
+      "verifyJwt": false,
+      "utc": "2026-12-02T13:42:26.240Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-complete-prepared-membership-application",
+      "verifyJwt": false,
+      "utc": "2026-12-02T13:42:29.346Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-delete-user",
+      "verifyJwt": true,
+      "utc": "2026-12-02T13:42:33.185Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-discard-prepared-contract",
+      "verifyJwt": false,
+      "utc": "2026-12-02T13:42:36.335Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-generate-contract",
+      "verifyJwt": false,
+      "utc": "2026-12-02T13:42:42.087Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-generate-export-pdf",
+      "verifyJwt": false,
+      "utc": "2026-12-02T13:42:47.547Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-invite-user",
+      "verifyJwt": true,
+      "utc": "2026-12-02T13:42:51.510Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-request-first-login-otp",
+      "verifyJwt": false,
+      "utc": "2026-12-02T13:42:55.281Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-send-club-documents",
+      "verifyJwt": true,
+      "utc": "2026-12-02T13:42:58.621Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-send-contract-documents",
+      "verifyJwt": true,
+      "utc": "2026-12-02T13:43:01.780Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-upload-document",
+      "verifyJwt": false,
+      "utc": "2026-12-02T13:43:07.336Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "kgv-upload-photo",
+      "verifyJwt": true,
+      "utc": "2026-12-02T13:43:11.251Z"
+    },
+    {
+      "name": "EDGE_TARGET_RESTORED",
+      "pass": true,
+      "slug": "upload-prepared-contract-signature",
+      "verifyJwt": true,
+      "utc": "2026-12-02T13:43:15.323Z"
+    },
+    {
+      "name": "FIXTURE_CLEANUP",
+      "pass": true,
+      "utc": "2026-12-02T13:43:27.641Z"
+    }
+  ],
+  "previousEvidence": {
+    "restRpcServiceRole": "4c585820ae62950c",
+    "storageRestSigned": "8c899916d9bd0543",
+    "authTriggers": "50de8a8a20032ce9",
+    "authHookRecovery": "34d651638eb0ceb5",
+    "s3Tus": "04368290eb4bc219",
+    "multipartSignedTus": "693182920c31e476",
+    "edge": "6d7d974c8de49e42"
+  },
+  "cleanupVerified": true,
+  "configurationRestored": true,
+  "edgeRestored": true,
+  "activationFailureReason": "Auth-Wartungshook wurde nicht eindeutig aktiviert.",
+  "activationFailureDiagnostic": "UNKNOWN",
+  "activationFailureOperation": "Wartungssteuerung",
+  "failedStage": "ACTIVATE",
+  "failure": "SANITIZED_EXCEPTION",
+  "finishedUtc": "2026-12-02T13:43:28.265Z"
+}

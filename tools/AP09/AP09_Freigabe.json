@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "target": "itjcabiibuodkxayhvjq",
+  "commit": "f2dfae0e3a2872167259f56924e55fadbb770668",
+  "executionEnabled": false,
+  "userApproval": false,
+  "maintenanceProofReviewed": false,
+  "restoreEvidenceOrExplicitRiskApproval": false,
+  "postSqlRuntimeVerified": true,
+  "rightsReviewed": false,
+  "runtimeAuthEdgeConfigReviewed": false,
+  "webMauiCutoverReviewed": false,
+  "approvedUtc": null
+}
