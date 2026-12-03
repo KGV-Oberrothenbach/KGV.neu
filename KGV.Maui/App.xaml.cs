@@ -252,6 +252,8 @@ public partial class App : Application
         }
     }
 
+    internal Task RefreshFachrechteAfterAdministrationAsync() => RefreshFachrechteV2Async(force: true);
+
     private async Task RefreshFachrechteV2Async(bool force = false)
     {
         // Compare only a complete, server-evaluated snapshot with the active login context.

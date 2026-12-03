@@ -32,6 +32,7 @@ export type NavigationCapabilities = {
   canManageClubFunctions: boolean;
   canRegisterHistoricalContracts: boolean;
   canSearchMembers: boolean;
+  canReadRoleDefaults?: boolean;
 };
 
 export type WorkspaceNavigation = { memberItems: NavigationItem[]; navigationGroups: NavigationGroup[] };
@@ -81,6 +82,7 @@ export function buildNavigation(capabilities: NavigationCapabilities): Workspace
         ...(capabilities.canManageClubFunctions ? [navigationConfig.groups.administration.items.clubFunctions] : []),
         ...(capabilities.canReadDocumentTypes ? [navigationConfig.groups.administration.items.documentTypes] : []),
         ...(capabilities.canRegisterHistoricalContracts ? [navigationConfig.groups.administration.items.backfillContracts] : []),
+        ...(capabilities.canReadRoleDefaults ? [navigationConfig.groups.administration.items.roleDefaults] : []),
       ],
     },
     { ...navigationConfig.groups.workhours, items: [], target: capabilities.canApproveWorkHours ? navigationConfig.groups.workhours.target : undefined },

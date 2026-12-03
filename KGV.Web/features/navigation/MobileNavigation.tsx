@@ -14,7 +14,7 @@ export default function MobileNavigation({ groups, activeId, onNavigate, selecte
             <optgroup key={group.id} label={group.label}>
               {group.target && <option value={group.target.id}>{group.target.label}</option>}
               {group.items.map((item) => (
-                <option key={item.id} value={item.id}>{item.depth === 2 ? `${selectedMemberLabel}: ${item.label}` : item.label}</option>
+                <option key={item.id} value={item.id}>{item.depth === 2 ? `${selectedMemberLabel}: ${item.label}` : item.section ? `${item.section}: ${item.label}` : item.label}</option>
               ))}
             </optgroup>
           )

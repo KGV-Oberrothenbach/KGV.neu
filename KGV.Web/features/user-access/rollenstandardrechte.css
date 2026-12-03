@@ -1,0 +1,11 @@
+.rollenstandard-grund { display: grid; gap: .35rem; max-width: 46rem; margin: 1rem 0; font-weight: 600; }
+.rollenstandard-grund input { border: 1px solid #718249; padding: .65rem; border-radius: .4rem; width: 100%; }
+.rollenstandard-matrix { margin-top: 1rem; overflow: auto; max-height: 72vh; }
+.rollenstandard-matrix table { min-width: 960px; table-layout: auto; }
+.rollenstandard-matrix thead { position: sticky; top: 0; z-index: 3; background: #edf0e3; color: #172016; }
+.rollenstandard-matrix th, .rollenstandard-matrix td { padding: .55rem .6rem; white-space: normal; }
+.rollenstandard-matrix th:first-child { min-width: 16rem; }
+.rollenstandard-matrix td { text-align: center; }
+.rollenstandard-matrix th small { display: block; font-size: .73rem; font-weight: normal; }
+.rollenstandard-matrix input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: #536d39; }
+.rollenstandard-gruppe { background: #e6ebda; color: #253322; }

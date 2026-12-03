@@ -157,6 +157,7 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
     setNotice("");
     try {
       const changed = await task();
+      window.dispatchEvent(new Event("kgv-fachrechte-changed"));
       await loadAndApply();
       setNotice(changed === false ? "Bereits auf dem gewünschten Stand." : "Gespeichert und vom Server neu berechnet.");
     } catch (cause) {
@@ -168,10 +169,16 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
 
   function saveMainRole() {
     if (!account || !selectedRole || !mainRoles.some((role) => role.code === selectedRole)) return;
+    if (!window.confirm("Die Hauptrolle neu setzen? Dabei werden bisherige Zusatzrollen und individuelle Ausnahmen entfernt. Eine geschützte Admin-Zusatzrolle und tatsächliche Vereinsfunktionen bleiben erhalten.")) return;
     void runMutation("role", () => callSupabaseRpc<boolean>(
       { club, session }, "ap02_assign_main_role",
       { p_user_id: account.user_id, p_hauptrolle: selectedRole, p_grund: normalizedReason },
     ));
+  }
+
+  function resetOverrides() {
+    if (!account || !account.anzahl_ausnahmen || !window.confirm("Alle individuellen Rechteabweichungen dieses Kontos entfernen? Hauptrolle, Zusatzrollen und Vereinsfunktionen bleiben erhalten.")) return;
+    void runMutation("reset", () => callSupabaseRpc<boolean>({ club, session }, "ap02_reset_to_role_standard", { p_user_id: account.user_id, p_grund: normalizedReason }));
   }
 
   function switchExtraRole(code: "admin" | "wertermittlung", active: boolean) {
@@ -189,7 +196,7 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
     if (!account) return;
     const decision = draftOverrides[row.code] ?? currentDecision(row);
     if ((adminOnlyCodes.has(row.code) || pendingClosingCodes.has(row.code)) && decision === "grant") return;
-    if (account.ist_geschuetzt && row.code === "berechtigungen.verwalten" && decision === "deny") return;
+    if (account.ist_geschuetzt && ["berechtigungen.lesen", "berechtigungen.verwalten"].includes(row.code) && decision === "deny") return;
     void runMutation(row.code, () => callSupabaseRpc<boolean>(
       { club, session }, "ap02_set_permission_override",
       { p_user_id: account.user_id, p_fachrecht: row.code,
@@ -220,9 +227,11 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
           <option value="">Noch nicht zugewiesen</option>
           {mainRoles.map((role) => <option key={role.code} value={role.code}>{role.title}</option>)}
         </select>
-        <button disabled={!canManageRights || isWorking || !hasReason || !selectedRole || selectedRole === account.hauptrolle_code} onClick={saveMainRole}>
+        <button disabled={!canManageRights || isWorking || !hasReason || !selectedRole || (selectedRole === account.hauptrolle_code && !(selectedRole === "mitglied" && (account.anzahl_ausnahmen > 0 || account.zusatzrollen.some(code => code !== "admin" || !account.ist_geschuetzt))))} onClick={saveMainRole}>
           Hauptrolle speichern
         </button>
+        <p className="context-note">Beim Hauptrollenwechsel werden Zusatzrollen und Ausnahmen zurückgesetzt; die geschützte Admin-Rolle bleibt. Vereinsfunktionen werden nicht gelöscht. Ein reiner Mitgliedsstandard mit zusätzlichen Amtsrechten wird vom Server abgelehnt.</p>
+        <button type="button" className="secondary-action" disabled={!canManageRights || isWorking || !hasReason || account.anzahl_ausnahmen === 0} onClick={resetOverrides}>Auf Rollenstandard zurücksetzen</button>
         <h3>Zusatzrollen</h3>
         {(["wertermittlung", "admin"] as const).map((code) => {
           const hasRole = account.zusatzrollen.includes(code);
@@ -247,7 +256,7 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
               const current = currentDecision(right);
               const draft = draftOverrides[right.code] ?? current;
               const forbidGrant = adminOnlyCodes.has(right.code) || pendingClosingCodes.has(right.code);
-              const forbidDeny = account.ist_geschuetzt && right.code === "berechtigungen.verwalten";
+              const forbidDeny = account.ist_geschuetzt && ["berechtigungen.lesen", "berechtigungen.verwalten"].includes(right.code);
               return <tr key={right.code}>
                 <td><strong>{right.titel}</strong><small>{right.code} · {right.quellen.length ? right.quellen.join(", ") : "kein Grundrecht"}</small></td>
                 <td>{right.erlaubt ? "Erlaubt" : right.individuell_entzogen ? "Entzogen" : "Nicht erlaubt"}</td>

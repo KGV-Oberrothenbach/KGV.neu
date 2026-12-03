@@ -1,0 +1,33 @@
+# Rollenstandardrechte und Rollenwechsel – Reparatur 03.12.2026
+
+Basis: main c98ca9482fe7d98dd7fa02a6c2daa77c0af1e136. Verbindlich: KGV_TECHNISCHE_ARBEITSREGELN.md. WPF und ProduktivDB ausgeschlossen. Keine Freigabe zur Produktion.
+
+## Befund
+
+Das beanstandete Demo-Konto besitzt trotz Hauptrolle Mitglied neun individuelle Freigaben und drei zusätzliche Rechte aus einer tatsächlichen Vereinsfunktion. Ein reiner Rollenwechsel ist kein Widerruf von Vereinsämtern. Der Kontostand wurde nicht verändert. Leere Menügruppen werden in Web bereits gefiltert; Rechtequellen erlauben die angezeigten Untermenüs tatsächlich.
+
+## Änderung
+
+Migration 20261203081013_role_defaults_and_audited_reset.sql, auf DemoDB installiert (320 Migrationen). Vorbedingungen auf bestehende RPC-Definitionen. Hauptrollenwechsel räumt Zusatzrollen und Ausnahmen atomar auf (geschützte Admin-Zusatzrolle bleibt). Auch erneutes Setzen Mitglied räumt Altlasten auf. Wenn aktive Vereinsämter zusätzliche Fachrechte erteilen, wird der reine Mitgliedswechsel mit Erklärung verweigert, ohne Besetzungen zu löschen. Reset entfernt nur individuelle Freigaben und Entzüge, behält die Rollen und Vereinsfunktionen. Matrix basiert auf vorhandenen Haupt-/Zusatzrollenzuordnungen. Fünf geschützte Systemrechte und deaktivierte Fachrechte sind nicht editierbar. Jede Änderung benötigt Begründung, wird auditiert und prüft den erwarteten Zellzustand. Neue Verwaltungs-RPCs prüfen die aktive Sitzung und effektive Fachrechte, keine direkten Tabellenrechte hinzugefügt.
+
+Web und MAUI erhalten eine eigene Matrix A–J mit 385 Zellen unter Verwaltung / Benutzer & Rechte. Beide Clients erhalten einen expliziten Reset. Web aktualisiert die Rechte nach lokaler Verwaltungsmutation; MAUI benutzt die bestehende Rechte-Aktualisierung (kontrollierte Neuanmeldung bei verändertem Kontext). Andere aktive Clients nutzen den vorhandenen periodischen Abruf bzw. Fokus/Resume. MAUI blendet Gruppen ohne sichtbare Einträge aus. Die granularen Untermenüberechtigungen von Vorgängen/Kommunikation, die komplette Server-Zugriffsmatrix und UI-Laufzeittests bleiben separat zu prüfen.
+
+## Nachweise und Grenzen
+
+Demo SQL-Laufzeittests mit simulierten authentifizierten Sitzungen: 385 Zellen; unberechtigter Zugriff verweigert; veralteter Zellwert verweigert; Grant/Deny/Vererbung/Entzug/Reset erfolgreich; wiederholter Reset idempotent; Rollenwechsel entfernt Extras und Overrides; reiner Mitgliedsstandard; geschützter Admin bleibt; Vereinsamt-Guard; bereits bestehender Sitzungs-Kontext nach Entzug; ungültige Sitzung verweigert. Testtransaktion absichtlich zurückgerollt, vorher/nachher Fingerprint der betroffenen Tabellen identisch. Keine echte HTTP-Abnahme durch diesen SQL-Test. Demo-Sequenzen können vorgerückt sein.
+
+Lokales Testskript tools/RolesRepair/ROLE_DEFAULTS_HTTP_E2E.ps1 verwendet ausschließlich die DemoDB und die zwei vorhandenen DPAPI-Testkonten (lokale Konfiguration). Es testet negative Aufrufe vor positiven, Rechteänderungen mit bestehendem Mitglied-JWT, persistente Matrix und Rollen, Rollback im Sinne expliziter Wiederherstellung der Testdaten (Audit bleibt). Kein Test gegen Produktion. HTTP- und UI-Abnahme stehen noch aus; die Test- und Buildresultate sind anhand des lokalen Ergebnisberichts zu prüfen. Keine Versionserhöhung, kein AWR-Produktionsrelease. GitHub vor Paketinstallation 319 Migrationen; die neue Migration muss noch versioniert werden. Lokales Paket stagiert nur, Commit/Push erst nach Prüfung.
+
+## Serienbrief – weiterhin offen
+
+Vorheriger gemeinsamer Texteditor und Vorlagenverwaltung auf main bleiben unverändert. Der vorhandene Vertragsgenerator kennt keinen Serienbrief, das generische Dokument-Upload-Verfahren bietet keine hinreichende dauerhafte Deduplizierung für Serienläufe, und der Vereinsunterlagenversand ist fachlich kein Serienbriefversand. Benötigt werden serverseitig autorisierte, wiederaufnehmbare Empfänger-/PDF-/Archiv-/Ausgabevorgänge mit stabiler Identität und unabhängigen Persistenztests. Keine unsichere Wiederverwendung des historischen Uploads oder simulierte Fertigstellung. PDF, Archiv und Ausgabe sind nicht implementiert oder freigegeben.
+
+## Nachtrag – authentifizierte HTTP-E2E-Abnahme am 03.12.2026
+
+Lokaler Bericht KGV_ROLLENSTANDARD_REPARATUR, 13:57:49 UTC: Rollenstandard-Vertragstests, Web-Build und MAUI-Debug-Build bestanden; Basis c98ca9482fe7d98dd7fa02a6c2daa77c0af1e136. Der erste HTTP-Aufruf scheiterte vor der Fachoperation an fehlender Konfiguration, der zweite am falschen Mitgliedslogin. Der korrigierte HTTP-Test verwendet das bereits bestehende synthetische Konto C (Mitglied 990000401) mit eigenem lokal verschlüsseltem Passwort. Das Google-Play-Prüfkonto 910029 und das beanstandete Konto 910040 werden dabei nicht verändert.
+
+Bericht ROLE_DEFAULTS_HTTP_E2E vom 03.12.2026 14:28:50 UTC: HTTP_TESTS_OK, alle gemeldeten Prüfungen bestanden. Echte getrennte Admin- und Mitglieds-JWTs, negative Aufrufe vor positiven; 385 eindeutige Matrixzellen; Rollenwechsel, Vererbung, Grant, individueller Deny, Reset, erneuter Reset ohne Änderung, Standardentzug, Zusatzrolle und Sonderrecht, Rückwechsel Mitglied, geschützte Systemrechte und Admin-Rolle, verweigerte Selbstbeförderung. Mit unverändertem Mitglied-JWT wirkten neue Rechte und Entzüge; nach Entzug wurde fr209_claim_kommunikationsvorgang mit HTTP 403 abgewiesen (Test-ID 0, kein positiver Objekt-Claim getestet).
+
+Unabhängige SQL-Nachkontrolle nach dem Lauf: Konto C wieder Mitglied, 0 Zusatzrollen, 0 Ausnahmen, 0 effektive Fachrechte; Testzelle Bauausschuss / termin.verwalten wieder nicht gewährt; keine Benutzer mit Hauptrolle Bauausschuss. Konten 910029 und 910040 hinsichtlich der geprüften Rechtezählungen unverändert. Acht Audit-Einträge im Testzeitfenster (2 Hauptrollenwechsel, 2 Standardänderungen, 2 individuelle Ausnahmen, 1 Reset, 1 Zusatzrollenänderung). Audit bleibt erhalten. DemoDB 320 Migrationen; MD5 der installierten SQL-Migration und Paketdatei identisch: 1f59c303cca5cba37ba2fa4745416c3a.
+
+Der zuvor als offen dokumentierte HTTP-Test ist damit für den beschriebenen Umfang abgeschlossen. Die tatsächliche Menüaktualisierung in Web und MAUI, die vollständige granulare Untermenü-/Serverzugriffsmatrix, die fachliche Klärung der Amtsrechte des Kontos 910040 und der Serienbrief-Ausgabeablauf sind weiterhin offen. Kein Produktionsrelease, keine Änderung an der ProduktivDB durch diesen Reparaturlauf. Für den Git-Abschluss wird der zuvor gebaute Anwendungscode gegen die ursprünglichen Pakettransformationen bytegenau im Index geprüft; nur diese Dokumentation und das nachweislich verwendete HTTP-Skript werden aktualisiert.

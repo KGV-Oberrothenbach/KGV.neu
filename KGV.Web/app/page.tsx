@@ -9,6 +9,7 @@ import {
   AppUserContext, BrowserSession } from "../lib/supabase-auth";
 import { deleteAppUser, inviteAppUser, sendPasswordReset } from "../services/users/app-user-service";
 import { FachrechteV2Administration } from "../features/user-access/FachrechteV2Administration";
+import { Rollenstandardrechte } from "../features/user-access/Rollenstandardrechte";
 import { BenutzerkontoAdministration } from "../features/user-access/BenutzerkontoAdministration";
 import { type ClubContext } from "../models/auth/club";
 import { AuthProvider, useAuth, useSelectedClub } from "../features/auth/AuthProvider";
@@ -258,6 +259,7 @@ function WorkspaceContent({ session, email, club, context, fachrechteV2, onLogou
     canManageClubFunctions: canManageClubFunctions(capabilityContext),
     canRegisterHistoricalContracts: canRegisterHistoricalContracts(capabilityContext),
     canSearchMembers: has(Permission.searchMembers),
+    canReadRoleDefaults: hasRight("berechtigungen.lesen"),
     canAccessCommunication,
     openProcessCount,
   });
@@ -286,7 +288,8 @@ function WorkspaceContent({ session, email, club, context, fachrechteV2, onLogou
           <MobileNavigation groups={navigationGroups} activeId={effectiveActiveId} onNavigate={setActiveId} selectedMemberLabel={selectedMemberId ? selectedMemberLabel : null} />
           <p className="eyebrow">Saison {season}</p><h1>{active.label}</h1><p className="content-intro">{active.detail}</p>
           {effectiveActiveId === "vertraege-nacherfassen" && <HistoricalContractRegistrationWorkflow session={session} />}
-          {!new Set(["start", "impressum", "mitglieder", "parzellen", "ablesen-erfassen", "jae-erfassen", "ablesungen-freigeben", "rfid-einrichten", "zaehlerwechsel", "zaehlerwechsel-melden", "zaehlerwechsel-pruefen", "arbeitsstunden-pruefen", "arbeitseinsaetze", "wartung", "termine", "bekanntmachungen", "export", "signaturen", "dokumente", "vorstand", "mailausgang", "versendet", "druckausgabe", "verlauf", "saisons", "verein", "vereinsunterlagen", "dokumenttypen", "vereinsfunktionen", "vertraege-nacherfassen", "mitglied-arbeitsstunden", "mitglied-wartung", "mitglied-dokumente", "mitglied-admin", "mitglied-gaerten", "mitglied-protokolle", "mitglied-stammdaten"]).has(effectiveActiveId) && <section className="coming-soon"><span aria-hidden="true">◌</span><div><strong>Bereich vorbereitet</strong><p>Die Navigation und Zugriffsrechte stehen. Die fachliche Oberfläche wird in den nächsten Umsetzungsschritten ergänzt.</p></div></section>}
+          {effectiveActiveId === "rollenstandardrechte" && hasRight("berechtigungen.lesen") && <Rollenstandardrechte key={`${club.vereinId}:${session.user.id}`} session={session} canManageRights={hasRight("berechtigungen.verwalten")} />}
+          {!new Set(["start", "impressum", "mitglieder", "parzellen", "ablesen-erfassen", "jae-erfassen", "ablesungen-freigeben", "rfid-einrichten", "zaehlerwechsel", "zaehlerwechsel-melden", "zaehlerwechsel-pruefen", "arbeitsstunden-pruefen", "arbeitseinsaetze", "wartung", "termine", "bekanntmachungen", "export", "signaturen", "dokumente", "vorstand", "mailausgang", "versendet", "druckausgabe", "verlauf", "saisons", "verein", "vereinsunterlagen", "dokumenttypen", "vereinsfunktionen", "vertraege-nacherfassen", "rollenstandardrechte", "mitglied-arbeitsstunden", "mitglied-wartung", "mitglied-dokumente", "mitglied-admin", "mitglied-gaerten", "mitglied-protokolle", "mitglied-stammdaten"]).has(effectiveActiveId) && <section className="coming-soon"><span aria-hidden="true">◌</span><div><strong>Bereich vorbereitet</strong><p>Die Navigation und Zugriffsrechte stehen. Die fachliche Oberfläche wird in den nächsten Umsetzungsschritten ergänzt.</p></div></section>}
           {effectiveActiveId === "start" && <HomeDashboard session={session} isManager={hasRight("arbeitseinsatz.verwalten") || hasRight("termin.verwalten") || hasRight("bekanntmachung.verwalten")} canManageWorkAssignments={hasRight("arbeitseinsatz.verwalten")} canManageAppointments={hasRight("termin.verwalten")} canManageAnnouncements={hasRight("bekanntmachung.verwalten")} memberId={context.mitgliedId} saisonId={workspaceContext.saisonId} season={season} onNavigate={setActiveId} onOpenWorkHours={openOwnWorkHours} />}
           {effectiveActiveId === "mitglieder" && <MemberSearch session={session} selectedMemberId={selectedMemberId} onSelect={(memberId) => { selectMember(memberId); setActiveId("mitglied-stammdaten"); }} canCreate={has(Permission.createMember)} onCreate={() => { setCreatingMember(true); setActiveId("mitglied-stammdaten"); }} />}
           {effectiveActiveId === "parzellen" && <ParcelWorkspace key={`${club.vereinId}:${session.user.id}`} session={session} selectedParcelId={selectedParcelId} onSelect={selectParcel} canEditMasterData={hasRight("parzelle.bearbeiten")} canManageAssignments={hasRight("belegung.verwalten")} documentAccessContext={documentAccessContext} onOpenMember={(memberId) => { selectMember(memberId); setActiveId("mitglied-gaerten"); }} />}

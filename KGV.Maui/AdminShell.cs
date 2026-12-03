@@ -210,6 +210,8 @@ public sealed class AdminShell : Shell, IAppShellInitializer
             managementEntries.Add(("Vereinsunterlagen", "club_documents", () => _services.GetRequiredService<VereinsunterlagenPage>()));
         if (PermissionChecks.CanManageClubFunctions(managementContext))
             managementEntries.Add(("Vereinsfunktionen", "club_functions", () => _services.GetRequiredService<VereinsfunktionenPage>()));
+        if (PermissionChecks.CanReadRoleManagement(managementContext))
+            managementEntries.Add(("Rollenstandardrechte", "role_defaults", () => new RollenstandardrechtePage(_services.GetRequiredService<ISupabaseClientFactory>())));
         foreach (var managementEntry in managementEntries)
             Items.Add(CreateItem(managementEntry.ContentTitle, managementEntry.Route, managementEntry.PageFactory));
 
@@ -457,6 +459,8 @@ public sealed class AdminShell : Shell, IAppShellInitializer
         {
             managementEntries.Add(("Vereinsfunktionen", "club_functions", true));
         }
+        if (PermissionChecks.CanReadRoleManagement(context))
+            managementEntries.Add(("Rollenstandardrechte", "role_defaults", true));
         if (managementEntries.Count > 0)
             AddNormalGroup(menu, "administration", "Verwaltung", managementEntries);
 
@@ -470,6 +474,8 @@ public sealed class AdminShell : Shell, IAppShellInitializer
 
     private void AddNormalGroup(VerticalStackLayout menu, string id, string title, IEnumerable<(string Title, string Route, bool Visible)> entries)
     {
+        var visibleEntries = entries.Where(entry => entry.Visible).ToArray();
+        if (visibleEntries.Length == 0) return;
         var expanded = string.Equals(_expandedNormalGroup, id, StringComparison.Ordinal);
         var toggle = new Button
         {
@@ -493,8 +499,15 @@ public sealed class AdminShell : Shell, IAppShellInitializer
         if (!expanded)
             return;
 
-        foreach (var entry in entries.Where(entry => entry.Visible))
-            AddNavigationButton(menu, entry.Title, entry.Route, 28);
+        foreach (var entry in visibleEntries)
+        {
+            if (entry.Route == "role_defaults")
+            {
+                menu.Children.Add(new Label { Text = "Benutzer & Rechte", Margin = new Thickness(28, 8, 8, 2), FontAttributes = FontAttributes.Bold });
+                AddNavigationButton(menu, entry.Title, entry.Route, 40);
+            }
+            else AddNavigationButton(menu, entry.Title, entry.Route, 28);
+        }
     }
 
     private void AddMemberSearchGroup(VerticalStackLayout menu)

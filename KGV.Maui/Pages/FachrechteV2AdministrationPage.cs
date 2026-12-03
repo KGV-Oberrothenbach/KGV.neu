@@ -82,6 +82,7 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
     private readonly Label _status = new() { LineBreakMode = LineBreakMode.WordWrap, TextColor = Colors.DarkSlateBlue };
     private readonly Label _accountInfo = new() { LineBreakMode = LineBreakMode.WordWrap };
     private readonly Button _saveMainRoleButton = new() { Text = "Hauptrolle speichern" };
+    private readonly Button _resetOverridesButton = new() { Text = "Auf Rollenstandard zurücksetzen" };
     private readonly Button _adminButton = new();
     private readonly Button _valuationButton = new();
     private readonly VerticalStackLayout _rightsArea = new() { Spacing = 10 };
@@ -103,6 +104,7 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
         };
         _rolePicker.ItemsSource = MainRoles.Select(r => r.Label).ToList();
         _saveMainRoleButton.Clicked += async (_, _) => await SaveMainRoleAsync();
+        _resetOverridesButton.Clicked += async (_, _) => await ResetOverridesAsync();
         _adminButton.Clicked += async (_, _) => await ChangeExtraRoleAsync("admin");
         _valuationButton.Clicked += async (_, _) => await ChangeExtraRoleAsync("wertermittlung");
         _reason.TextChanged += (_, _) => UpdateButtons();
@@ -128,6 +130,8 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
                     new Label { Text = "Hauptrolle", FontAttributes = FontAttributes.Bold },
                     _rolePicker,
                     _saveMainRoleButton,
+                    new Label { Text = "Hauptrollenwechsel entfernt Zusatzrollen und Ausnahmen; geschützte Admin-Rollen und Vereinsfunktionen bleiben erhalten.", LineBreakMode = LineBreakMode.WordWrap },
+                    _resetOverridesButton,
                     new Label { Text = "Zusatzrollen", FontAttributes = FontAttributes.Bold },
                     _valuationButton,
                     _adminButton,
@@ -156,7 +160,8 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
         _rolePicker.IsEnabled = _canManageRights && !_busy;
         var roleIndex = _rolePicker.SelectedIndex;
         _saveMainRoleButton.IsEnabled = ready && roleIndex >= 0 && roleIndex < MainRoles.Length
-            && _selected!.HauptrolleCode != MainRoles[roleIndex].Code;
+            && (_selected!.HauptrolleCode != MainRoles[roleIndex].Code || (MainRoles[roleIndex].Code == "mitglied" && (_selected.AnzahlAusnahmen > 0 || (_selected.Zusatzrollen ?? Array.Empty<string>()).Any(code => code != "admin" || !_selected.IstGeschuetzt))));
+        _resetOverridesButton.IsEnabled = ready && _selected!.AnzahlAusnahmen > 0;
 
         var extras = _selected?.Zusatzrollen ?? Array.Empty<string>();
         var adminActive = extras.Contains("admin", StringComparer.Ordinal);
@@ -284,7 +289,7 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
         var current = right.IndividuellEntzogen ? "deny"
             : right.Quellen?.Contains("individuelle_gewaehrung", StringComparer.Ordinal) == true ? "grant" : "inherit";
         var forbidGrant = SystemRights.Contains(right.Code!) || PendingClosingRights.Contains(right.Code!);
-        var forbidDeny = _selected!.IstGeschuetzt && right.Code == RolesPermission;
+        var forbidDeny = _selected!.IstGeschuetzt && (right.Code == RolesPermission || right.Code == "berechtigungen.lesen");
         var allowed = new List<string> { "inherit" };
         if (!forbidGrant) allowed.Add("grant");
         if (!forbidDeny) allowed.Add("deny");
@@ -330,9 +335,17 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
     private async Task SaveMainRoleAsync()
     {
         if (_selected == null || _rolePicker.SelectedIndex < 0 || _rolePicker.SelectedIndex >= MainRoles.Length) return;
+        if (!await DisplayAlertAsync("Hauptrolle ändern", "Zusatzrollen und individuelle Ausnahmen werden zurückgesetzt. Geschützte Admin-Rollen und tatsächliche Vereinsfunktionen bleiben erhalten.", "Speichern", "Abbrechen")) return;
         await ExecuteChangeAsync(client => client.Rpc<bool>("ap02_assign_main_role",
             new { p_user_id = _selected.UserId,
                   p_hauptrolle = MainRoles[_rolePicker.SelectedIndex].Code, p_grund = Reason }));
+    }
+
+    private async Task ResetOverridesAsync()
+    {
+        if (_selected == null || _selected.AnzahlAusnahmen == 0) return;
+        if (!await DisplayAlertAsync("Auf Rollenstandard zurücksetzen", "Alle individuellen Ausnahmen entfernen? Hauptrolle, Zusatzrollen und Vereinsfunktionen bleiben erhalten.", "Zurücksetzen", "Abbrechen")) return;
+        await ExecuteChangeAsync(client => client.Rpc<bool>("ap02_reset_to_role_standard", new { p_user_id = _selected.UserId, p_grund = Reason }));
     }
 
     private async Task ChangeExtraRoleAsync(string code)
@@ -370,5 +383,6 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
             UpdateButtons();
         }
         await LoadAccountsAsync();
+        if (Application.Current is App app) await app.RefreshFachrechteAfterAdministrationAsync();
     }
 }

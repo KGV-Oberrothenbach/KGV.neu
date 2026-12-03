@@ -139,8 +139,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     let active = true;
     let inFlight = false;
+    let rerunRequested = false;
     const refreshRights = async () => {
-      if (!active || inFlight) return;
+      if (!active) return;
+      if (inFlight) { rerunRequested = true; return; }
       const candidate = sessionRef.current;
       if (!candidate || candidate.user.id !== userId) {
         setFachrechteV2(null);
@@ -162,6 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } finally {
         inFlight = false;
+        if (active && rerunRequested) { rerunRequested = false; void refreshRights(); }
       }
     };
     const onFocus = () => { void refreshRights(); };
@@ -171,11 +174,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshRights();
     const timer = window.setInterval(() => { void refreshRights(); }, 60_000);
     window.addEventListener("focus", onFocus);
+    window.addEventListener("kgv-fachrechte-changed", onFocus);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       active = false;
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("kgv-fachrechte-changed", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [status, userId, club]);

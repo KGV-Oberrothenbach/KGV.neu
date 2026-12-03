@@ -40,6 +40,7 @@ export const navigationConfig = {
         clubFunctions: item("vereinsfunktionen", "Vereinsfunktionen", "Vereinsfunktionen verwalten"),
         documentTypes: item("dokumenttypen", "Dokumenttypen", "Dokumenttypen verwalten"),
         backfillContracts: item("vertraege-nacherfassen", "Verträge nacherfassen", "Bestehende Verträge nacherfassen"),
+        roleDefaults: { ...item("rollenstandardrechte", "Rollenstandardrechte", "Standardrechte aller Haupt- und Zusatzrollen"), section: "Benutzer & Rechte" },
       },
     },
     workhours: { id: "workhours", label: "Arbeitsstunden freigeben", kind: "item", target: item("arbeitsstunden-pruefen", "Arbeitsstunden freigeben", "Offene Arbeitsstunden prüfen", 0) },
