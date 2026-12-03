@@ -41,13 +41,14 @@ jobs:
       - name: FIX-01 and regression tests
         run: npm test --prefix supabase/tests
       - name: Install Web dependencies
+        id: web_dependencies
+        if: ${{ !cancelled() }}
         run: npm ci --prefix KGV.Web
-      - name: Critical Web security and contract tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          node --test KGV.Web/security/*.contract.test.mjs KGV.Web/services/readings/*.test.mjs KGV.Web/services/readings/*.contract.test.mjs
+      - name: Complete Web security and functional tests
+        if: ${{ !cancelled() && steps.web_dependencies.outcome == 'success' }}
+        run: node KGV.Web/scripts/test-web-suite.mjs
       - name: Web production build
+        if: ${{ !cancelled() && steps.web_dependencies.outcome == 'success' }}
         run: npm run build --prefix KGV.Web
 
   complete-local-release-validation:

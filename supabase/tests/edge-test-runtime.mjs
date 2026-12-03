@@ -16,6 +16,24 @@ export function loadStamp() {
     throw new Error("Unexpected stamp import: "+name);
   });
 }
+export function loadSerial() {
+  // Load the actual serial-letter module and its pure dependencies, not a stub.
+  // Only the pinned PDF library is allowed; real HTTP is still disabled by the harness.
+  const dir = "supabase/functions/kgv-upload-document/";
+  const core = compile(dir + "serial-letter-core.mjs", name => {
+    throw new Error("Unexpected serial core import: " + name);
+  });
+  const pdf = compile(dir + "serial-letter-pdf.ts", name => {
+    if (name === "npm:pdf-lib@1.17.1") return pdfLib;
+    if (name === "./serial-letter-core.mjs") return core;
+    throw new Error("Unexpected serial PDF import: " + name);
+  });
+  return compile(dir + "serial-letter.ts", name => {
+    if (name === "./serial-letter-core.mjs") return core;
+    if (name === "./serial-letter-pdf.ts") return pdf;
+    throw new Error("Unexpected serial import: " + name);
+  });
+}
 export function edgeHarness(options = {}) {
   const userId = "11111111-1111-1111-1111-111111111111";
   const granted = options.grants ?? 16777216, revoked = options.revocations ?? 0;
@@ -120,6 +138,7 @@ allocateDriveFileId=google.allocate;getGoogleAccessToken=google.token;readGoogle
   const require=name=>{
     if(name==="npm:@supabase/supabase-js@2")return {createClient:(_url,key,config)=>{calls.clients.push({key,config});return config?.global?.headers?.Authorization?{rpc:userRpc,from:table=>new Query(table,true)}:admin;}};
     if(name==="./historical-contract-pdf.ts")return loadStamp();
+    if(name==="./serial-letter.ts")return loadSerial();
     throw new Error("Unexpected edge import: "+name);
   };
   const originalDrive = new Function("require","exports","Deno","google","console","fetch",code+";const originalDriveUpload=uploadFileToDrive;const originalAllocate=allocateDriveFileId;"+overrides+";return {upload:originalDriveUpload,allocate:originalAllocate};")(require,{},Deno,google,{log(){},error(){}},options.fetch??(()=>{throw new Error("Real network disabled in Edge tests");}));

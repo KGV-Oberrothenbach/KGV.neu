@@ -1,19 +1,20 @@
 -- Navigation follows actual communication access, not a legacy role.
 -- Preserve the established board snapshot/office authorization; closing a vote
 -- additionally requires the explicit decision Fachrecht.
+-- Compare LF-normalized function bodies: identical CRLF deployments are valid.
 DO $guard$
 DECLARE x record; definition text; changed text;
 BEGIN
  FOR x IN SELECT * FROM (VALUES
  ('public.darf_mitgliedsaufnahme_lesen(bigint)','bdd2bf25e743929cb7071a504cf66b43','SELECT public.ap03_has_current_membership(auth.uid()) AND (','SELECT public.fr212_actor_session_valid() AND public.ap03_has_current_membership(auth.uid()) AND ('),
  ('public.kann_mitgliedsaufnahme_entscheiden()','5b1453cb35eb9d17c146a4cec73e2d2c','select public.ap02_has_effective_right(''mitgliedschaft.entscheiden'')','select public.fr212_actor_session_valid() and public.ap03_has_current_membership(auth.uid()) and public.ap02_has_effective_right(''mitgliedschaft.entscheiden'')'),
- ('public.entscheide_mitgliedsaufnahme(bigint,text,text,date,text,date)','1dbe32909ed221c94e4e19972c28c9d7','if not exists(select 1 from public.mitgliedsaufnahme_berechtigungen(''mitgliedsaufnahme_entscheidung'',current_date) x join public.app_user au on au.mitglied_id=x.mitglied_id where au.user_id=caller) then','if public.kann_mitgliedsaufnahme_entscheiden() is not true then'),
+ ('public.entscheide_mitgliedsaufnahme(bigint,text,text,date,text,date)','2850528e53db04aee2006c58cc784629','if not exists(select 1 from public.mitgliedsaufnahme_berechtigungen(''mitgliedsaufnahme_entscheidung'',current_date) x join public.app_user au on au.mitglied_id=x.mitglied_id where au.user_id=caller) then','if public.kann_mitgliedsaufnahme_entscheiden() is not true then'),
  ('public.stimme_mitgliedsaufnahme_ab(bigint,text,text)','fd8dff6c10025b5b45bf865a1ace88e6','if not public.ap03_has_current_membership(caller) then','if public.fr212_actor_session_valid() is not true or not public.ap03_has_current_membership(caller) then'),
  ('public.fr209_claim_kommunikationsvorgang(bigint)','afe90623bf3c6b3a83ad188c966be398','IF auth.uid() IS NULL OR NOT public.ap02_has_effective_right','IF auth.uid() IS NULL OR public.fr212_actor_session_valid() IS NOT TRUE OR NOT public.ap02_has_effective_right'),
  ('public.fr209_release_kommunikationsvorgang(bigint)','a02aa0a4646d007b54eb306c9e04dd55','IF auth.uid() IS NULL OR NOT public.ap02_has_effective_right','IF auth.uid() IS NULL OR public.fr212_actor_session_valid() IS NOT TRUE OR NOT public.ap02_has_effective_right')
  ) v(signature,body_hash,old_text,new_text)
  LOOP
-  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure(x.signature)) IS DISTINCT FROM x.body_hash THEN
+  IF (SELECT md5(replace(prosrc,chr(13)||chr(10),chr(10))) FROM pg_proc WHERE oid=to_regprocedure(x.signature)) IS DISTINCT FROM x.body_hash THEN
    RAISE EXCEPTION 'NAVIGATION_PRECONDITION: %',x.signature USING ERRCODE='55000';
   END IF;
   definition:=pg_get_functiondef(to_regprocedure(x.signature));

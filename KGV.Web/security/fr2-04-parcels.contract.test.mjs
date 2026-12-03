@@ -23,7 +23,9 @@ test('FR2-04: MAUI gets independent server-calculated named rights', () => {
   const userContextService = load('KGV.Infrastructure/Services/UserContextService.cs');
   assert.match(checks, /HasFachrecht\(FachrechteV2\.BelegungVerwalten\)/);
   assert.match(checks, /HasFachrecht\(FachrechteV2\.PachtvertragVerwalten\)/);
-  assert.match(userContextService, /grantedFachrechte\)/);
+  assert.match(userContextService, /var grantedFachrechte = rows\.Where\(row => row\.Erlaubt\)\.Select\(row => row\.Code!\)\.ToArray\(\)/);
+  assert.match(userContextService, /var communicationAreas = CommunicationAreaAccess\.Validate\(await client\.Rpc<string\[\]>\("fr209_my_communication_areas", new \{ \}\)\)/);
+  assert.match(userContextService, /return new UserContext\([^;]+, grantedFachrechte, communicationAreas\);/s);
   assert.doesNotMatch(memberAssign, /CanCreateMitglied/);
   assert.doesNotMatch(memberGardens, /CanCreateMitglied/);
   assert.match(vm, /CanManageAssignment => PermissionChecks\.CanManageBelegungen/);

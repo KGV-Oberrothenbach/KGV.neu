@@ -26,7 +26,19 @@ test('Reservation before SMTP, uncertain result never automatically reclaimed',(
  assert.match(club,/caller\.from\("vereinsdokument_fassung"\)/);
 });
 test('Response identity, sensitive document rights and immutable final binding',()=>{
- assert.equal((web.match(/rows\[0\]\.id !== id/g)||[]).length,2);
+ const functions = {
+  claimCommunicationItem: [/rows\[0\]\.id !== id/, /rows\[0\]\.zugewiesen_an !== userId/],
+  releaseCommunicationItem: [/rows\[0\]\.id !== id/, /rows\[0\]\.zugewiesen_an !== null/],
+  completePrintCommunicationItem: [/rows\[0\]\.id !== id/, /rows\[0\]\.zugewiesen_an !== userId/, /rows\[0\]\.status !== "erledigt"/, /rows\[0\]\.vorgangstyp !== "druck"/, /!rows\[0\]\.gedruckt_am/],
+ };
+ for (const [name, guards] of Object.entries(functions)) {
+  const start = web.indexOf(`export async function ${name}(`);
+  assert.ok(start >= 0, name);
+  const next = web.indexOf('\nexport ', start + 1);
+  const body = web.slice(start, next === -1 ? undefined : next);
+  for (const guard of guards) assert.match(body, guard, name);
+ }
+ assert.ok(contract.indexOf('fr213_reserve_serial_mail') > 0 && contract.indexOf('fr213_reserve_serial_mail') < contract.indexOf('transport.sendMail'));
  assert.match(sql,/NOT p_sensitive OR public\.ap02_has_effective_right\('dokument\.lesen'\)/);
  assert.match(sql,/d\.source_kommunikationsvorgang_id=OLD\.id AND d\.source_revision=OLD\.signatur_revision/);
 });

@@ -9,11 +9,20 @@ const filter = (overrides: Partial<ExportFilter> = {}): ExportFilter => ({ expor
 const definition = (overrides: Partial<ExportDefinition> = {}): ExportDefinition => ({ export_key: "x", titel: "Test", beschreibung: null, quelle_typ: "rpc", quelle_name: "rpc_export_test", aktiv: true, standard_sortierung: "garten_nr", standard_ausgabe: "csv", erlaubt_csv: true, erlaubt_pdf: true, ...overrides });
 
 test("executes all normal RPC export definitions through metadata without export-key branches", async () => {
-  const called: string[] = [];
-  const data = { executeRpcExport: async (source: string, parameters: Record<string, unknown>) => { called.push(`${source}:${parameters.p_jahr ?? ""}`); return [{ garten_nr: "10" }, { garten_nr: "2" }]; }, readTableOrViewExport: async () => [] };
-  for (const source of ["rpc_export_arbeitsstunden_uebersicht", "rpc_export_jahresablesung_status", "rpc_export_datenschutz_aktive_mitglieder", "rpc_export_zaehler_eichfaelligkeit"]) await executeExportWithDataAccess(data, { definition: definition({ quelle_name: source }), filters: [filter()], columns, values: { jahr: "2026" } });
-  assert.equal(called.length, 4);
-  assert.equal(called[0], "rpc_export_arbeitsstunden_uebersicht:2026");
+  const called: Array<{ exportKey: string; parameters: Record<string, unknown> }> = [];
+  const data = { executeRpcExport: async (exportKey: string, parameters: Record<string, unknown>) => { called.push({ exportKey, parameters }); return [{ garten_nr: "10" }, { garten_nr: "2" }]; }, readTableOrViewExport: async () => { throw new Error("RPC-Exporte dürfen nicht über einen View-Pfad geladen werden."); } };
+  const cases: Array<{ exportKey: string; filters: ExportFilter[]; values: Record<string, string>; parameters: Record<string, unknown> }> = [
+    { exportKey: "arbeitsstunden_uebersicht", filters: [filter()], values: { jahr: "2026" }, parameters: { p_jahr: 2026 } },
+    { exportKey: "jahresablesung_status", filters: [filter()], values: { jahr: "2026" }, parameters: { p_jahr: 2026 } },
+    { exportKey: "datenschutz_aktive_mitglieder", filters: [], values: {}, parameters: {} },
+    { exportKey: "zaehler_eichfaelligkeit", filters: [filter({ filter_key: "medium", parameter_name: "p_medium", wert_typ: "string" })], values: { medium: "wasser" }, parameters: { p_medium: "wasser" } },
+  ];
+  for (const entry of cases) {
+    const result = await executeExportWithDataAccess(data, { definition: definition({ export_key: entry.exportKey, quelle_name: `rpc_export_${entry.exportKey}_json` }), filters: entry.filters, columns, values: entry.values });
+    assert.equal(result.recordCount, 2);
+    assert.deepEqual(result.rows, [{ garten_nr: "10" }, { garten_nr: "2" }]);
+  }
+  assert.deepEqual(called, cases.map(({ exportKey, parameters }) => ({ exportKey, parameters })));
 });
 
 test("executes RFID through its metadata-driven RPC and keeps all result rows", async () => {
@@ -25,10 +34,13 @@ test("executes RFID through its metadata-driven RPC and keeps all result rows", 
 });
 
 test("uses the server-side member list RPC and validates required typed filters", async () => {
-  const data = { executeRpcExport: async (source: string) => { assert.equal(source, "rpc_export_mitgliederliste"); return [{ gaerten: "2, 10" }]; }, readTableOrViewExport: async () => [] };
-  const result = await executeExportWithDataAccess(data, { definition: definition({ export_key: "mitgliederliste", quelle_name: "rpc_export_mitgliederliste", standard_sortierung: "name" }), filters: [], columns, values: {} });
+  let calls = 0;
+  const data = { executeRpcExport: async (exportKey: string, parameters: Record<string, unknown>) => { calls++; assert.equal(exportKey, "mitgliederliste"); assert.deepEqual(parameters, {}); return [{ gaerten: "2, 10" }]; }, readTableOrViewExport: async () => { throw new Error("Die Mitgliederliste muss über das Export-Gateway geladen werden."); } };
+  const memberList = definition({ export_key: "mitgliederliste", quelle_name: "rpc_export_mitgliederliste_json", standard_sortierung: "name" });
+  const result = await executeExportWithDataAccess(data, { definition: memberList, filters: [], columns, values: {} });
   assert.equal(result.rows[0].gaerten, "2, 10");
-  await assert.rejects(() => executeExportWithDataAccess(data, { definition: definition(), filters: [filter({ filter_key: "ansicht", label: "Ansicht", parameter_name: "p_ansicht", wert_typ: "string", pflicht: true })], columns, values: { ansicht: null } }), /Ansicht.*erforderlich/);
+  await assert.rejects(() => executeExportWithDataAccess(data, { definition: memberList, filters: [filter({ filter_key: "ansicht", label: "Ansicht", parameter_name: "p_ansicht", wert_typ: "string", pflicht: true })], columns, values: { ansicht: null } }), /Ansicht.*erforderlich/);
+  assert.equal(calls, 1, "Fehlende Pflichtfilter müssen vor dem Gateway-Aufruf abgewiesen werden.");
 });
 
 test("normalizes boolean, integer, string and null RPC values", async () => {

@@ -37,7 +37,13 @@ test('Fünf eigenständige Core-Fachrechte, keine Legacy-Flags', () => {
 test('Web-Saison und Vereinskonfiguration getrennt', () => {
   assert.match(capabilities, /canManageClubConfiguration\(context: WebCapabilityContext, hasClubConfigurationRight = false\)/);
   assert.match(page, /canManageClubConfiguration\(capabilityContext, hasRight\("verein\.konfiguration"\)\)/);
-  assert.match(page, /canManageSeasonConfiguration: canManageClubSeasonConfiguration\(capabilityContext\)/);
+  // Read-all permits navigation, not season or club-configuration mutations.
+  assert.match(page, /canManageSeasonConfiguration: hasRight\("vereinsdaten\.alle_lesen"\) \|\| canManageClubSeasonConfiguration\(capabilityContext\)/);
+  assert.match(page, /canManageClubConfiguration: hasRight\("vereinsdaten\.alle_lesen"\) \|\| canManageClubConfiguration\(capabilityContext, hasRight\("verein\.konfiguration"\)\)/);
+  assert.match(page, /<SeasonManagement session=\{session\} canManage=\{hasRight\("saison\.verwalten"\)\}/);
+  assert.match(page, /<ClubConfiguration key=\{club\.vereinId\} session=\{session\} canManage=\{canManageClubConfiguration\(capabilityContext, hasRight\("verein\.konfiguration"\)\)\}/);
+  assert.match(capabilities, /function canManageClubSeasonConfiguration\(context: WebCapabilityContext\): boolean \{\s*return context !== null && hasPermission\(context\.effectivePermissions, Permission\.CanManageClubSeasonConfiguration\);/);
+  assert.match(capabilities, /function canManageClubConfiguration\(context: WebCapabilityContext, hasClubConfigurationRight = false\): boolean \{\s*return context !== null && hasClubConfigurationRight;/);
   assert.match(compatibility, /Permission\.manageClubSeasonConfiguration, \["saison\.verwalten"\]/);
   assert.doesNotMatch(capabilities, /return canManageClubSeasonConfiguration\(context\);/);
 });
