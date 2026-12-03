@@ -45,6 +45,12 @@ public sealed class FachrechteV2SnapshotService
     public FachrechteV2SnapshotService(ISupabaseClientFactory clientFactory)
         => _clientFactory = clientFactory ?? throw new ArgumentNullException(nameof(clientFactory));
 
+    public async Task<string[]> LoadCommunicationAreasAsync()
+    {
+        Client client = await _clientFactory.CreateAsync();
+        return CommunicationAreaAccess.Validate(await client.Rpc<string[]>("fr209_my_communication_areas", new { }));
+    }
+
     public async Task<IReadOnlyList<FachrechtV2Record>> LoadAsync()
     {
         Client client = await _clientFactory.CreateAsync();

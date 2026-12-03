@@ -1,5 +1,7 @@
 import { type NavigationGroup, type NavigationItem } from "../../features/navigation/Navigation";
 import { navigationConfig } from "../../features/navigation/NavigationConfig";
+import type { CommunicationArea } from "../../models/communication/communication-item";
+import { communicationMenuKeys } from "../communication/communication-navigation";
 
 export type NavigationCapabilities = {
   season: number;
@@ -23,6 +25,7 @@ export type NavigationCapabilities = {
   canExport: boolean;
   canManageProcesses: boolean;
   canAccessCommunication: boolean;
+  communicationAreas: readonly CommunicationArea[];
   openProcessCount: number;
   canManageSeasonConfiguration: boolean;
   canPerformYearEndClosing: boolean;
@@ -57,7 +60,7 @@ export function buildNavigation(capabilities: NavigationCapabilities): Workspace
     { ...navigationConfig.groups.imprint, items: [] },
     {
       ...navigationConfig.groups.processes,
-      items: capabilities.canAccessCommunication ? Object.values(navigationConfig.groups.processes.items) : [],
+      items: communicationMenuKeys(capabilities.communicationAreas).map(key => navigationConfig.groups.processes.items[key]),
     },
     {
       ...navigationConfig.groups.meters,

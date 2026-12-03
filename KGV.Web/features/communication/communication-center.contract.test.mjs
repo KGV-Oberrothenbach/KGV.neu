@@ -12,7 +12,7 @@ assert.match(navigation, /canAccessCommunication/);
 assert.match(navigation, /openProcessCount/);
 assert.match(navigation, /groups\.processes/);
 assert.match(page, /const hasRight = \(code: string\) => hasFachrechtV2\(fachrechteV2, code\)/);
-assert.match(page, /const canAccessCommunication = hasRight\("vorgang\.lesen"\) \|\| hasRight\("vorgang\.bearbeiten"\) \|\| hasRight\("vorstandsvorgang\.bearbeiten"\)/);
+assert.match(page, /const canAccessCommunication = communicationAreas\.some/); assert.match(navigation, /communicationMenuKeys\(capabilities\.communicationAreas\)/);
 assert.doesNotMatch(page, /const canAccessCommunication\s*=\s*context\.role/);
 assert.match(page, /refreshOpenProcessCount/);
 assert.match(page, /effectiveActiveId === "signaturen"/);

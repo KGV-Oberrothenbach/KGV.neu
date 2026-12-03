@@ -118,8 +118,9 @@ namespace KGV.Infrastructure.Services
                 var mask = FachrechteV2EffectiveMask.FromNamedRights(
                     grantedFachrechte,
                     ownReadDenied ? null : record.MitgliedId);
+                var communicationAreas = CommunicationAreaAccess.Validate(await client.Rpc<string[]>("fr209_my_communication_areas", new { }));
                 return new UserContext(userId, UserRoles.Parse(record.Role), record.MitgliedId,
-                    mask, PermissionFlags.None, PermissionFlags.None, PermissionFlags.None, grantedFachrechte);
+                    mask, PermissionFlags.None, PermissionFlags.None, PermissionFlags.None, grantedFachrechte, communicationAreas);
             }
             catch (Exception ex)
             {

@@ -2,6 +2,12 @@ import type { ClubContext } from "../../models/auth/club";
 import type { BrowserSession } from "../../lib/supabase-auth";
 import { callSupabaseRpc } from "../../lib/supabase/rpc-client";
 import { FachrechtV2 } from "../../security/fachrechte-v2";
+import type { CommunicationArea } from "../../models/communication/communication-item";
+import { parseCommunicationAreas } from "../communication/communication-navigation";
+
+export async function loadMyCommunicationAreas(club: ClubContext, session: BrowserSession): Promise<readonly CommunicationArea[]> {
+  return parseCommunicationAreas(await callSupabaseRpc<unknown>({ club, session }, "fr209_my_communication_areas", {}));
+}
 
 // AP-02.3A: ausschliesslich ein serverseitig berechneter Schattenstatus.
 // Die bisherige Navigation und die tatsaechlichen API-Grenzen bleiben unveraendert.

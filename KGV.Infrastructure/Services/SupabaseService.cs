@@ -3926,8 +3926,7 @@ namespace KGV.Infrastructure.Services
 
         public Task<List<MembershipBoardReviewRecord>> GetMembershipBoardReviewsAsync() => ExecuteAsync(
             "GetMembershipBoardReviewsAsync",
-            async () => (await (await EnsureClientAsync()).From<MembershipBoardReviewRecord>().Get())?.Models?
-                .OrderByDescending(x => x.GestartetAm).ToList() ?? [], []);
+            async () => (await (await EnsureClientAsync()).Rpc<MembershipBoardReviewRecord[]>("fr209_list_board_reviews", new { p_bearbeitung_id = (long?)null }))?.OrderByDescending(x => x.GestartetAm).ToList() ?? [], []);
 
         public Task<MembershipBoardReviewDetail?> GetMembershipBoardReviewDetailAsync(long reviewId) => ExecuteAsync<MembershipBoardReviewDetail?>(
             "GetMembershipBoardReviewDetailAsync",
@@ -3935,7 +3934,7 @@ namespace KGV.Infrastructure.Services
             {
                 if (reviewId <= 0) return null;
                 var client = await EnsureClientAsync();
-                var review = (await client.From<MembershipBoardReviewRecord>().Where(x => x.BearbeitungId == reviewId).Get())?.Models?.SingleOrDefault();
+                var review = (await client.Rpc<MembershipBoardReviewRecord[]>("fr209_list_board_reviews", new { p_bearbeitung_id = reviewId }))?.SingleOrDefault();
                 if (review is null) return null;
                 var people = (await client.From<MembershipBoardSnapshotPersonRecord>().Where(x => x.VorstandsbearbeitungId == reviewId).Get())?.Models ?? [];
                 var personIds = people.Select(x => x.Id).ToHashSet();

@@ -150,27 +150,13 @@ public sealed class AdminShell : Shell, IAppShellInitializer
 
         Items.Add(CreateItem("Startseite", "home", () => _services.GetRequiredService<HomePage>()));
         Items.Add(CreateItem("Impressum", "impressum", () => _services.GetRequiredService<ImpressumPage>()));
-        if (PermissionChecks.CanReadCommunicationWorkflows(_userContextState.CurrentUserContext) || PermissionChecks.CanManageCommunicationWorkflows(_userContextState.CurrentUserContext))
-        {
-            var communicationPages = _services.GetRequiredService<KommunikationPageFactory>();
-
-            Items.Add(CreateManagementItem("Vorgänge",
-                ("Signaturen", CommunicationAreaRoutes.Signatures, () => communicationPages.Create(CommunicationArea.Signatures)),
-                ("Dokumente", CommunicationAreaRoutes.Documents, () => communicationPages.Create(CommunicationArea.Documents)),
-                ("Vorstand", CommunicationAreaRoutes.Board, () => _services.GetRequiredService<MembershipBoardReviewPage>()),
-                ("Mailausgang", CommunicationAreaRoutes.MailOutbox, () => communicationPages.Create(CommunicationArea.MailOutbox)),
-                ("Versendet", CommunicationAreaRoutes.Sent, () => communicationPages.Create(CommunicationArea.Sent)),
-                ("Druckausgabe", CommunicationAreaRoutes.Print, () => communicationPages.Create(CommunicationArea.Print)),
-                ("Verlauf", CommunicationAreaRoutes.History, () => communicationPages.Create(CommunicationArea.History))));
-        }
-        if (PermissionChecks.HasAnyMeterAccess(_userContextState.CurrentUserContext))
+        var processGroup = CommunicationNavigation.CreateGroup(_services, _userContextState.CurrentUserContext);
+        if (processGroup != null) Items.Add(processGroup);
+        var meterContext = _userContextState.CurrentUserContext;
+        if (PermissionChecks.CanReadMeters(meterContext) || PermissionChecks.CanCaptureMeterReadings(meterContext) || PermissionChecks.CanSubmitOwnMeterReadings(meterContext))
         {
             Items.Add(CreateItem("Ablesung erfassen", "reading_capture", () => _services.GetRequiredService<AblesungErfassenPage>()));
             Items.Add(CreateItem("JAE erfassen", "annual_reading_capture", CreateAnnualReadingPage));
-            Items.Add(CreateItem("Zählerwechsel", "meter_changes", () => _services.GetRequiredService<ZaehlerwechselPage>()));
-            Items.Add(CreateItem("RFID einrichten", "rfid_setup", () => _services.GetRequiredService<RfidEinrichtenPage>()));
-            Items.Add(CreateItem("Ablesungen freigeben", "reading_review", () => _services.GetRequiredService<AblesungenFreigabePage>()));
-
             _pendingPhotoMenuState.Refresh();
             _pendingPhotoUploadsItem = CreateItem(
                 _pendingPhotoMenuState.MenuTitle,
@@ -179,6 +165,17 @@ public sealed class AdminShell : Shell, IAppShellInitializer
             _pendingPhotoUploadsItem.IsVisible = _pendingPhotoMenuState.HasOpenItems;
             Items.Add(_pendingPhotoUploadsItem);
         }
+        if (PermissionChecks.CanManageMeterChanges(meterContext))
+        {
+            Items.Add(CreateItem("Zählerwechsel", "meter_changes", () => _services.GetRequiredService<ZaehlerwechselPage>()));
+            Items.Add(CreateItem("Zählerwechsel prüfen", "meter_change_review", () => _services.GetRequiredService<MeterChangeRequestReviewPage>()));
+        }
+        else if (PermissionChecks.CanSubmitOwnMeterReadings(meterContext))
+            Items.Add(CreateItem("Zählerwechsel melden", "meter_change_request", () => _services.GetRequiredService<MeterChangeRequestPage>()));
+        if (PermissionChecks.CanManageRfid(meterContext))
+            Items.Add(CreateItem("RFID einrichten", "rfid_setup", () => _services.GetRequiredService<RfidEinrichtenPage>()));
+        if (PermissionChecks.CanApproveMeterReadings(meterContext))
+            Items.Add(CreateItem("Ablesungen freigeben", "reading_review", () => _services.GetRequiredService<AblesungenFreigabePage>()));
 
         if (PermissionChecks.CanReadParzellen(_userContextState.CurrentUserContext)
             || PermissionChecks.CanManageBelegungen(_userContextState.CurrentUserContext))
@@ -411,18 +408,20 @@ public sealed class AdminShell : Shell, IAppShellInitializer
         AddNavigationButton(menu, "Startseite", "home");
         AddNavigationButton(menu, "Impressum", "impressum");
 
-        if (PermissionChecks.HasAnyMeterAccess(_userContextState.CurrentUserContext))
+        var meterContext = _userContextState.CurrentUserContext;
+        var canCapture = PermissionChecks.CanReadMeters(meterContext) || PermissionChecks.CanCaptureMeterReadings(meterContext) || PermissionChecks.CanSubmitOwnMeterReadings(meterContext);
+        var canChange = PermissionChecks.CanManageMeterChanges(meterContext);
+        AddNormalGroup(menu, "meters", "Ablesen", new[]
         {
-            AddNormalGroup(menu, "meters", "Ablesen", new[]
-            {
-                ("Ablesung erfassen", "reading_capture", true),
-                ("JAE erfassen", "annual_reading_capture", true),
-                ("Zählerwechsel", "meter_changes", true),
-                ("RFID einrichten", "rfid_setup", true),
-                ("Ablesungen freigeben", "reading_review", true),
-                (_pendingPhotoUploadsItem?.Title ?? "Foto-Uploads", "photo_uploads", _pendingPhotoUploadsItem?.IsVisible == true),
-            });
-        }
+            ("Ablesung erfassen", "reading_capture", canCapture),
+            ("JAE erfassen", "annual_reading_capture", canCapture),
+            ("Zählerwechsel", "meter_changes", canChange),
+            ("Zählerwechsel prüfen", "meter_change_review", canChange),
+            ("Zählerwechsel melden", "meter_change_request", !canChange && PermissionChecks.CanSubmitOwnMeterReadings(meterContext)),
+            ("RFID einrichten", "rfid_setup", PermissionChecks.CanManageRfid(meterContext)),
+            ("Ablesungen freigeben", "reading_review", PermissionChecks.CanApproveMeterReadings(meterContext)),
+            (_pendingPhotoUploadsItem?.Title ?? "Foto-Uploads", "photo_uploads", canCapture && _pendingPhotoUploadsItem?.IsVisible == true),
+        });
 
         if (PermissionChecks.CanReadParzellen(_userContextState.CurrentUserContext)
             || PermissionChecks.CanManageBelegungen(_userContextState.CurrentUserContext))
@@ -433,17 +432,8 @@ public sealed class AdminShell : Shell, IAppShellInitializer
             AddNavigationButton(menu, _workhoursReviewItem?.Title ?? "Arbeitsstunden freigeben", "workhours_review");
         if (PermissionChecks.CanManageExports(_userContextState.CurrentUserContext))
             AddNavigationButton(menu, "Export", "export");
-        if (PermissionChecks.CanReadCommunicationWorkflows(_userContextState.CurrentUserContext) || PermissionChecks.CanManageCommunicationWorkflows(_userContextState.CurrentUserContext))
-            AddNormalGroup(menu, "processes", "Vorgänge", new[]
-            {
-                ("Signaturen", CommunicationAreaRoutes.Signatures, true),
-                ("Dokumente", CommunicationAreaRoutes.Documents, true),
-                ("Vorstand", CommunicationAreaRoutes.Board, true),
-                ("Mailausgang", CommunicationAreaRoutes.MailOutbox, true),
-                ("Versendet", CommunicationAreaRoutes.Sent, true),
-                ("Druckausgabe", CommunicationAreaRoutes.Print, true),
-                ("Verlauf", CommunicationAreaRoutes.History, true),
-            });
+        AddNormalGroup(menu, "processes", "Vorgänge", CommunicationNavigation.Entries.Select(entry =>
+            (entry.Title, entry.Route, _userContextState.CurrentUserContext?.HasCommunicationArea(entry.Area) == true)));
 
         var managementEntries = new List<(string Title, string Route, bool Visible)>();
         var context = _userContextState.CurrentUserContext;

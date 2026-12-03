@@ -136,7 +136,7 @@ public sealed class KommunikationPage : ContentPage
         _items.Clear();
         try
         {
-            if (!CanManage && !PermissionChecks.CanReadCommunicationWorkflows(_userContext.CurrentUserContext))
+            if (_userContext.CurrentUserContext?.HasCommunicationArea(FixedArea) != true)
                 throw new InvalidOperationException("Für Vorgänge fehlt die Leseberechtigung.");
             var currentUserId = CurrentUserId();
 

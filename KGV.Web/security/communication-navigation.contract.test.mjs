@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parseCommunicationAreas,communicationMenuKeys} from '../services/communication/communication-navigation.ts';
+const read = p => readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+test('specific areas are mapped without expanding a right into the entire group',()=>{
+  assert.deepEqual(communicationMenuKeys(parseCommunicationAreas([])),[]);
+  assert.deepEqual(communicationMenuKeys(parseCommunicationAreas(['print'])),['printOutput']);
+  assert.deepEqual(communicationMenuKeys(parseCommunicationAreas(['sent','mail'])),['mailOutbox','sent']);
+  assert.deepEqual(communicationMenuKeys(parseCommunicationAreas(['board'])),['board']);
+  assert.deepEqual(communicationMenuKeys(parseCommunicationAreas(['signature','documents','mail','sent','print','history'])),['signatures','documents','mailOutbox','sent','printOutput','history']);
+  for(const raw of [null,{},['admin'],['print','print'],[false]]) assert.throws(()=>parseCommunicationAreas(raw));
+});
+test('Web area snapshot drives routing and revocation without legacy fallback',()=>{
+  const auth=read('KGV.Web/features/auth/AuthProvider.tsx');const page=read('KGV.Web/app/page.tsx');const nav=read('KGV.Web/services/workspace/navigation-service.ts');
+  assert.match(auth,/loadMyCommunicationAreas/);assert.match(auth,/setCommunicationAreas\(\[\]\)/);assert.match(auth,/setCommunicationAreas\(areas\)/);
+  assert.match(nav,/communicationMenuKeys\(capabilities\.communicationAreas\)/);
+  assert.match(nav,/group\.items\.length > 0/);
+  for(const [id,area] of Object.entries({signaturen:'signature',dokumente:'documents',vorstand:'board',mailausgang:'mail',versendet:'sent',druckausgabe:'print',verlauf:'history'}))
+    assert.ok(page.includes(`effectiveActiveId === "${id}" && communicationAreas.includes("${area}")`));
+  assert.match(page,/allowedNavigationIds\.has\(activeId\)/);
+  assert.match(page,/canManage=\{hasRight\("vorgang.bearbeiten"\)\}/);
+});
+test('Both MAUI shells use same scoped route set; read does not grant writes',()=>{
+  for(const name of ['AdminShell','UserShell']) assert.match(read(`KGV.Maui/${name}.cs`),/CommunicationNavigation\.CreateGroup/);
+  const map=read('KGV.Maui/CommunicationNavigation.cs');assert.match(map,/HasCommunicationArea\(entry.Area\)/);assert.match(map,/allowed\.Length == 0/);
+  const page=read('KGV.Maui/Pages/KommunikationPage.cs');assert.match(page,/HasCommunicationArea\(FixedArea\)/);assert.match(page,/CanManageCommunicationWorkflows/);assert.match(page,/FachrechteV2.DruckVerwalten/);
+  assert.match(read('KGV.Maui/App.xaml.cs'),/HasSameCommunicationAreas/);
+});
+test('server gates preserve board object scope and require explicit decision right',()=>{
+  const sql=read('supabase/migrations/20261203150309_granular_communication_navigation.sql');
+  assert.match(sql,/fr212_actor_session_valid/);assert.match(sql,/darf_mitgliedsaufnahme_lesen\(v.bearbeitung_id\)/);assert.match(sql,/if public.kann_mitgliedsaufnahme_entscheiden\(\) is not true then/);assert.match(sql,/GRANT EXECUTE ON FUNCTION public.fr209_my_communication_areas\(\),public.fr209_list_board_reviews\(bigint\) TO authenticated/);assert.doesNotMatch(sql,/GRANT\s+(SELECT|ALL)\s+ON\s+TABLE/i);
+});

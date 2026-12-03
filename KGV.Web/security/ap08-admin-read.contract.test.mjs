@@ -15,9 +15,9 @@ test('AP08-R4: admin default adds only eight named read rights',()=>{
 });
 test('MAUI read navigation does not authorize actions',()=>{
   const shell=read('KGV.Maui/AdminShell.cs');
-  assert.equal([...shell.matchAll(/CanReadCommunicationWorkflows\(_userContextState.CurrentUserContext\) \|\| PermissionChecks.CanManageCommunicationWorkflows/g)].length,2);
+  assert.match(shell,/CommunicationNavigation\.CreateGroup/); assert.match(shell,/HasCommunicationArea\(entry.Area\)/);
   const p=read('KGV.Maui/Pages/KommunikationPage.cs');
-  assert.match(p,/if \(!CanManage && !PermissionChecks.CanReadCommunicationWorkflows/);
+  assert.match(p,/HasCommunicationArea\(FixedArea\) != true/);
   assert.match(p,/if \(!CanManage \|\| FixedArea != CommunicationArea.Signatures\)/);
   assert.match(p,/if \(!CanManage \|\| !item.IsUnassigned\) return;/);
   assert.match(p,/CanClaim => CanManage && IsUnassigned/);
@@ -26,7 +26,7 @@ test('MAUI read navigation does not authorize actions',()=>{
 });
 test('Web read navigation does not authorize mutation',()=>{
   const app=read('KGV.Web/app/page.tsx');
-  assert.match(app,/canAccessCommunication = hasRight\("vereinsdaten.alle_lesen"\) \|\| hasRight\("vorgang.lesen"\)/);
+  assert.match(app,/canAccessCommunication = communicationAreas\.some/);
   assert.equal([...app.matchAll(/canManage=\{hasRight\("vorgang.bearbeiten"\)\} canPrint=\{hasRight\("druck.verwalten"\)\}/g)].length,7);
   const p=read('KGV.Web/features/communication/CommunicationCenter.tsx');
   for(const name of ['claim','release']) assert.ok(p.includes(`async function ${name}(item: CommunicationItem) { if (!canManage) return;`));

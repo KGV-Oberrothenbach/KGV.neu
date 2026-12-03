@@ -13,11 +13,13 @@ import { isSupabaseClubConfigured } from "../../lib/supabase/client-context";
 import type { ClubContext } from "../../models/auth/club";
 import { releaseAllBrowserEditLocks } from "../../services/concurrency/edit-lock-service";
 import { loadAppUserContext } from "../../services/users/app-user-service";
-import { loadMyFachrechteV2, type FachrechtV2Row } from "../../services/users/fachrechte-v2-service";
+import { loadMyCommunicationAreas, loadMyFachrechteV2, type FachrechtV2Row } from "../../services/users/fachrechte-v2-service";
 import { signIn as signInWithPassword } from "../../services/auth/auth-service";
 import { isPasskeyCancellation, registerPasskey as registerSupabasePasskey, signInWithPasskey as signInWithSupabasePasskey } from "../../services/auth/passkey-service";
 import { resolveClub } from "../../services/auth/club-service";
 import { restoreBrowserSession, startInactivityMonitor, startSessionRefreshMonitor } from "../../services/auth/session-service";
+
+import type { CommunicationArea } from "../../models/communication/communication-item";
 
 export type AuthStatus = "checking" | "club-selection" | "signed-out" | "signed-in" | "configuration-error" | "access-error";
 
@@ -27,6 +29,7 @@ type AuthContextValue = {
   appUserContext: AppUserContext | null;
   // AP-02.3A: nur ein lesender V2-Schattenstatus, nicht als API-Guard verwenden.
   fachrechteV2: readonly FachrechtV2Row[] | null;
+  communicationAreas: readonly CommunicationArea[];
   fachrechteV2Status: "loading" | "ready" | "unavailable";
   club: ClubContext | null;
   message: string;
@@ -45,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<BrowserSession | null>(null);
   const [appUserContext, setAppUserContext] = useState<AppUserContext | null>(null);
   const [fachrechteV2, setFachrechteV2] = useState<readonly FachrechtV2Row[] | null>(null);
+  const [communicationAreas, setCommunicationAreas] = useState<readonly CommunicationArea[]>([]);
   const [fachrechteV2Status, setFachrechteV2Status] = useState<"loading" | "ready" | "unavailable">("unavailable");
   const [club, setClub] = useState<ClubContext | null>(null);
   const [message, setMessage] = useState("");
@@ -59,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionRef.current = candidate;
     setSession(candidate);
     setAppUserContext(userContext);
-    setFachrechteV2(null);
+    setFachrechteV2(null); setCommunicationAreas([]);
     setFachrechteV2Status("loading");
     setStatus("signed-in");
   }, []);
@@ -99,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionRef.current = null;
     setSession(null);
     setAppUserContext(null);
-    setFachrechteV2(null);
+    setFachrechteV2(null); setCommunicationAreas([]);
     setFachrechteV2Status("unavailable");
     setMessage(reason);
     setStatus("signed-out");
@@ -133,7 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // noch NICHT als alleiniger Navigations- oder API-Guard verwendet.
   useEffect(() => {
     if (status !== "signed-in" || !userId || !club) {
-      setFachrechteV2(null);
+      setFachrechteV2(null); setCommunicationAreas([]);
       setFachrechteV2Status("unavailable");
       return;
     }
@@ -145,21 +149,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (inFlight) { rerunRequested = true; return; }
       const candidate = sessionRef.current;
       if (!candidate || candidate.user.id !== userId) {
-        setFachrechteV2(null);
+        setFachrechteV2(null); setCommunicationAreas([]);
         setFachrechteV2Status("unavailable");
         return;
       }
       inFlight = true;
       try {
-        const rights = await loadMyFachrechteV2(club, candidate);
+        const [rights, areas] = await Promise.all([loadMyFachrechteV2(club, candidate), loadMyCommunicationAreas(club, candidate)]);
         if (active && sessionRef.current?.user.id === userId) {
           setFachrechteV2(rights);
+          setCommunicationAreas(areas);
           setFachrechteV2Status("ready");
         }
       } catch {
         if (active) {
           // Die RPC fehlt derzeit in der ProduktivDB: niemals Rechte erfinden.
-          setFachrechteV2(null);
+          setFachrechteV2(null); setCommunicationAreas([]);
           setFachrechteV2Status("unavailable");
         }
       } finally {
@@ -206,7 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionRef.current = null;
     setSession(null);
     setAppUserContext(null);
-    setFachrechteV2(null);
+    setFachrechteV2(null); setCommunicationAreas([]);
     setFachrechteV2Status("unavailable");
     setClub(null);
     setMessage("");
@@ -251,7 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await registerSupabasePasskey(club, sessionRef.current);
   }, [club]);
 
-  return <AuthContext.Provider value={{ status, session, appUserContext, fachrechteV2, fachrechteV2Status, club, message, selectClub, login, loginWithPasskey, registerPasskey, logout, changeClub }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ status, session, appUserContext, fachrechteV2, communicationAreas, fachrechteV2Status, club, message, selectClub, login, loginWithPasskey, registerPasskey, logout, changeClub }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

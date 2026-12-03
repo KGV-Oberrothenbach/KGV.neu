@@ -56,6 +56,10 @@ public sealed class MembershipBoardReviewPage : ContentPage
         _loading = true; _status.Text = "Vorstandsbearbeitungen werden geladen...";
         try
         {
+            if (_user.CurrentUserContext?.HasCommunicationArea(CommunicationArea.Board) != true)
+            {
+                _items.Clear(); _status.Text = "Keine Berechtigung für Vorstandsvorgänge."; return;
+            }
             var rows = await _supabase.GetMembershipBoardReviewsAsync();
             _items.Clear(); foreach (var row in rows) _items.Add(row);
             _status.Text = rows.Count == 0 ? "Keine für Sie verfügbaren Mitgliedsanträge." : string.Empty;

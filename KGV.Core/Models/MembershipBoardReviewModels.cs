@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -6,21 +7,21 @@ namespace KGV.Core.Models;
 [Table("mitgliedsaufnahme_vorstand_liste")]
 public sealed class MembershipBoardReviewRecord : BaseModel
 {
-    [PrimaryKey("bearbeitung_id", false)] [Column("bearbeitung_id")] public long BearbeitungId { get; set; }
-    [Column("kommunikationsvorgang_id")] public long KommunikationsvorgangId { get; set; }
-    [Column("mitglied_id")] public long MitgliedId { get; set; }
-    [Column("final_dokument_id")] public long? FinalDokumentId { get; set; }
-    [Column("antragsteller")] public string Antragsteller { get; set; } = string.Empty;
-    [Column("gestartet_am")] public DateTime GestartetAm { get; set; }
-    [Column("entscheidung")] public string Entscheidung { get; set; } = string.Empty;
-    [Column("snapshot_personen")] public int SnapshotPersonen { get; set; }
-    [Column("abgegebene_stimmen")] public int AbgegebeneStimmen { get; set; }
-    [Column("ja_stimmen")] public int JaStimmen { get; set; }
-    [Column("nein_stimmen")] public int NeinStimmen { get; set; }
-    [Column("einstimmig_ja")] public bool EinstimmigJa { get; set; }
-    [Column("konflikt")] public bool Konflikt { get; set; }
-    [Column("aufnahmebestaetigung_vorgang_id")] public long? DecisionDocumentProcessId { get; set; }
-    [Column("aufnahmebestaetigung_dokument_id")] public long? DecisionDocumentId { get; set; }
+    [PrimaryKey("bearbeitung_id", false)] [JsonProperty("bearbeitung_id")] [Column("bearbeitung_id")] public long BearbeitungId { get; set; }
+    [JsonProperty("kommunikationsvorgang_id")] [Column("kommunikationsvorgang_id")] public long KommunikationsvorgangId { get; set; }
+    [JsonProperty("mitglied_id")] [Column("mitglied_id")] public long MitgliedId { get; set; }
+    [JsonProperty("final_dokument_id")] [Column("final_dokument_id")] public long? FinalDokumentId { get; set; }
+    [JsonProperty("antragsteller")] [Column("antragsteller")] public string Antragsteller { get; set; } = string.Empty;
+    [JsonProperty("gestartet_am")] [Column("gestartet_am")] public DateTime GestartetAm { get; set; }
+    [JsonProperty("entscheidung")] [Column("entscheidung")] public string Entscheidung { get; set; } = string.Empty;
+    [JsonProperty("snapshot_personen")] [Column("snapshot_personen")] public int SnapshotPersonen { get; set; }
+    [JsonProperty("abgegebene_stimmen")] [Column("abgegebene_stimmen")] public int AbgegebeneStimmen { get; set; }
+    [JsonProperty("ja_stimmen")] [Column("ja_stimmen")] public int JaStimmen { get; set; }
+    [JsonProperty("nein_stimmen")] [Column("nein_stimmen")] public int NeinStimmen { get; set; }
+    [JsonProperty("einstimmig_ja")] [Column("einstimmig_ja")] public bool EinstimmigJa { get; set; }
+    [JsonProperty("konflikt")] [Column("konflikt")] public bool Konflikt { get; set; }
+    [JsonProperty("aufnahmebestaetigung_vorgang_id")] [Column("aufnahmebestaetigung_vorgang_id")] public long? DecisionDocumentProcessId { get; set; }
+    [JsonProperty("aufnahmebestaetigung_dokument_id")] [Column("aufnahmebestaetigung_dokument_id")] public long? DecisionDocumentId { get; set; }
 }
 
 [Table("mitgliedsaufnahme_abstimmung_snapshot_person")]

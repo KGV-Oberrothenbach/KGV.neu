@@ -179,8 +179,11 @@ public sealed class UserShell : Shell, IAppShellInitializer
         Items.Add(CreateItem("Startseite", "home", () => _services.GetRequiredService<HomePage>()));
         Items.Add(CreateItem("Impressum", "impressum", () => _services.GetRequiredService<ImpressumPage>()));
 
+        var processGroup = CommunicationNavigation.CreateGroup(_services, _state.CurrentUserContext);
+        if (processGroup != null) Items.Add(processGroup);
+
         var meterContext = _state.CurrentUserContext;
-        if (PermissionChecks.CanReadMeters(meterContext) || PermissionChecks.CanSubmitOwnMeterReadings(meterContext))
+        if (PermissionChecks.CanReadMeters(meterContext) || PermissionChecks.CanCaptureMeterReadings(meterContext) || PermissionChecks.CanSubmitOwnMeterReadings(meterContext))
         {
             Items.Add(CreateItem("Ablesung erfassen", "reading_capture", () => _services.GetRequiredService<AblesungErfassenPage>()));
             Items.Add(CreateItem("JAE erfassen", "annual_reading_capture", CreateAnnualReadingPage));
@@ -189,10 +192,11 @@ public sealed class UserShell : Shell, IAppShellInitializer
         {
             Items.Add(CreateItem("Zählerwechsel", "meter_change", () => _services.GetRequiredService<ZaehlerwechselPage>()));
             Items.Add(CreateItem("Zählerwechsel prüfen", "meter_change_review", () => _services.GetRequiredService<MeterChangeRequestReviewPage>()));
-            Items.Add(CreateItem("RFID einrichten", "rfid_setup", () => _services.GetRequiredService<RfidEinrichtenPage>()));
         }
         else if (PermissionChecks.CanSubmitOwnMeterReadings(meterContext))
             Items.Add(CreateItem("Zählerwechsel melden", "meter_change_request", () => _services.GetRequiredService<MeterChangeRequestPage>()));
+        if (PermissionChecks.CanManageRfid(meterContext))
+            Items.Add(CreateItem("RFID einrichten", "rfid_setup", () => _services.GetRequiredService<RfidEinrichtenPage>()));
         if (PermissionChecks.CanApproveMeterReadings(meterContext))
             Items.Add(CreateItem("Ablesungen freigeben", "reading_review", () => _services.GetRequiredService<AblesungenFreigabePage>()));
 

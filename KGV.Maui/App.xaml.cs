@@ -274,6 +274,7 @@ public partial class App : Application
         try
         {
             var rights = await _fachrechteV2SnapshotService.LoadAsync();
+            var communicationAreas = await _fachrechteV2SnapshotService.LoadCommunicationAreasAsync();
             if (_userContextState.CurrentUserId == userId && ReferenceEquals(_userContextState.CurrentUserContext, context))
             {
                 _userContextState.SetFachrechteV2(rights);
@@ -282,7 +283,7 @@ public partial class App : Application
                 var ownReadDenied = rights.Any(right => right.Code == Core.Security.FachrechteV2.MitgliedLesen && right.IndividuellEntzogen);
                 var mask = Core.Security.FachrechteV2EffectiveMask.FromNamedRights(granted, ownReadDenied ? null : context.MitgliedId);
                 var namedRightsChanged = rights.Any(right => right.Erlaubt != context.HasFachrecht(right.Code!));
-                if (namedRightsChanged || mask != context.Permissions)
+                if (namedRightsChanged || mask != context.Permissions || !context.HasSameCommunicationAreas(communicationAreas))
                 {
                     // A fresh login rebuilds the entire Shell and all pages, including cached action guards.
                     // Do not change the authorization context underneath a live editor.

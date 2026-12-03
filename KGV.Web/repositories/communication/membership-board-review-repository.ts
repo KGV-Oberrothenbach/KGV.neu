@@ -19,7 +19,7 @@ type SnapshotPersonRow = {
 };
 
 const context = (club: ClubContext, session: BrowserSession) => ({ club, session });
-export const listMembershipBoardReviews = (club: ClubContext, session: BrowserSession) => readSupabaseRest<MembershipBoardReview>(context(club, session), "mitgliedsaufnahme_vorstand_liste", { select: "*", order: "gestartet_am.desc", limit: "200" });
+export const listMembershipBoardReviews = (club: ClubContext, session: BrowserSession) => callSupabaseRpc<MembershipBoardReview[]>(context(club, session), "fr209_list_board_reviews", { p_bearbeitung_id: null });
 export const listMembershipBoardVotes = async (club: ClubContext, session: BrowserSession, reviewId: number): Promise<MembershipBoardVote[]> => {
   const rows = await readSupabaseRest<SnapshotPersonRow>(context(club, session), "mitgliedsaufnahme_abstimmung_snapshot_person", { select: "id,mitglied_id,name_snapshot,stimme:mitgliedsaufnahme_abstimmung_stimme(stimme,nein_begruendung,abgegeben_am,version)", vorstandsbearbeitung_id: `eq.${reviewId}`, order: "name_snapshot.asc" });
   const ids = rows.map(row => row.id).filter(Number.isInteger);
