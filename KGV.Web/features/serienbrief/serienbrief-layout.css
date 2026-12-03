@@ -1,0 +1,34 @@
+/* Scoped to the serial-letter workspace; the paper stays readable in dark mode. */
+.serienbrief-workspace { min-width: 0; }
+.serienbrief-workspace .sb-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 280px); gap: 20px; align-items: start; }
+.serienbrief-workspace .sb-paper { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: 794px; min-height: 920px; margin: 0 auto; padding: clamp(18px, 4vw, 64px); border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #172033; box-shadow: 0 4px 18px #00000014; overflow-wrap: anywhere; }
+.serienbrief-workspace .sb-paper * { box-sizing: border-box; }
+.serienbrief-workspace .sb-letterhead { border-bottom: 1px solid #cbd5e1; padding-bottom: 18px; margin-bottom: 28px; }
+.serienbrief-workspace .sb-letterhead strong { display: block; font-size: clamp(17px, 2vw, 25px); line-height: 1.3; color: #304626; }
+.serienbrief-workspace .sb-paper small { display: block; font-size: 12px; color: #475569; }
+.serienbrief-workspace .sb-address-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
+.serienbrief-workspace .sb-address-row address { font-style: normal; }
+.serienbrief-workspace .sb-date { text-align: right; }
+.serienbrief-workspace .sb-automatic { background: #f1f5f9; border: 1px dashed #94a3b8; border-radius: 5px; padding: 10px 12px; color: #334155; }
+.serienbrief-workspace .sb-letter-content { display: grid; gap: 18px; flex: 1; align-content: start; }
+.serienbrief-workspace .sb-field { display: grid; gap: 6px; min-width: 0; margin: 10px 0; }
+.serienbrief-workspace .sb-field-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; font-weight: 650; }
+.serienbrief-workspace .sb-field input:not([type=checkbox]), .serienbrief-workspace .sb-field select, .serienbrief-workspace .sb-sidebar input:not([type=checkbox]), .serienbrief-workspace .sb-sidebar select { width: 100%; min-height: 44px; padding: 9px 12px; border: 2px solid #3972bb; background: #f7fbff; color: #172033; border-radius: 6px; }
+.serienbrief-workspace .sb-paper input::placeholder { color: #64748b; opacity: 1; }
+.serienbrief-workspace .sb-paper :is(input, .sb-rich-text):focus-visible, .serienbrief-workspace .sb-sidebar :is(input,select):focus-visible { outline: 3px solid #75b7fb; outline-offset: 2px; }
+.serienbrief-workspace .sb-paper :is(ul,ol) { padding-inline-start: 1.5em; }
+.serienbrief-workspace .sb-paper ul { list-style: disc; }
+.serienbrief-workspace .sb-paper ol { list-style: decimal; }
+.serienbrief-workspace .sb-paper p { margin: 0 0 .75em; }
+.serienbrief-workspace .sb-letterfoot { margin-top: 32px; border-top: 1px solid #cbd5e1; padding-top: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 11px; color: #475569; }
+.serienbrief-workspace .sb-sidebar { min-width: 0; border: 1px solid currentColor; border-radius: 8px; padding: 14px; }
+.serienbrief-workspace .sb-sidebar section { margin: 10px 0; }
+.serienbrief-workspace .sb-sidebar button { margin: 3px; white-space: normal; overflow-wrap: anywhere; }
+.serienbrief-workspace .sb-sidebar label { display: block; margin: 10px 0; }
+.serienbrief-workspace .sb-help { font-size: 12px; margin: 8px 0; }
+.serienbrief-workspace .sb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.serienbrief-workspace .sb-template-list { display: grid; gap: 8px; margin: 14px 0; }
+.serienbrief-workspace .sb-template-card { padding: 12px; border: 1px solid currentColor; border-radius: 6px; }
+.serienbrief-workspace .sb-table-scroll { overflow: auto; max-width: 100%; }
+.serienbrief-workspace .sb-preview-body { line-height: 1.65; min-height: 200px; }
+@media (max-width: 950px) { .serienbrief-workspace .sb-grid { grid-template-columns: minmax(0,1fr); } .serienbrief-workspace .sb-paper { min-height: auto; } }

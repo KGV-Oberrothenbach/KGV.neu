@@ -1,6 +1,8 @@
 "use client";
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef } from "react";
+import { RichTextEditor, type TextEditorHandle } from "../../components/editors/TextEditor";
 import { normalizeSerienbriefPlaceholderHtml } from "./serienbrief-placeholder";
-const action=(command:string)=>document.execCommand(command,false);
-export type SerienbriefTextEditorHandle={insert:(placeholder:string)=>void};
-export const SerienbriefTextEditor=forwardRef<SerienbriefTextEditorHandle,{value:string;onChange:(value:string)=>void;onActive:()=>void}>(({value,onChange,onActive},handle)=>{const ref=useRef<HTMLDivElement>(null);const emit=()=>{const html=normalizeSerienbriefPlaceholderHtml(ref.current?.innerHTML||"<p></p>");if(ref.current&&ref.current.innerHTML!==html)ref.current.innerHTML=html;onChange(html);};useEffect(()=>{if(ref.current&&ref.current.innerHTML!==value)ref.current.innerHTML=value;},[value]);useImperativeHandle(handle,()=>({insert:(placeholder)=>{ref.current?.focus();document.execCommand("insertText",false,placeholder);emit();}}));const format=(command:string)=>{ref.current?.focus();action(command);emit();};return <section><h3>Text</h3><div className="editor-actions"><button type="button" onMouseDown={event=>event.preventDefault()} onClick={()=>format("bold")}>Fett</button><button type="button" onMouseDown={event=>event.preventDefault()} onClick={()=>format("italic")}>Kursiv</button><button type="button" onMouseDown={event=>event.preventDefault()} onClick={()=>format("insertUnorderedList")}>Aufzählung</button></div><div ref={ref} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" onFocus={onActive} onClick={onActive} onInput={emit} className="rich-text-editor"/></section>;});
+export type SerienbriefTextEditorHandle = TextEditorHandle;
+export const SerienbriefTextEditor = forwardRef<SerienbriefTextEditorHandle, {value:string;onChange:(value:string)=>void;onActive:()=>void;disabled?:boolean}>(function SerienbriefTextEditor(props, ref) {
+  return <section className="sb-body-field"><RichTextEditor ref={ref} {...props} label="Brieftext" required normalize={normalizeSerienbriefPlaceholderHtml} placeholder="Hier den Brieftext eingeben …" /><small className="sb-help">Serienbrieffelder über die rechte Seitenleiste an der Cursorposition einsetzen. Die PDF-Formatierung wird separat geprüft.</small></section>;
+});

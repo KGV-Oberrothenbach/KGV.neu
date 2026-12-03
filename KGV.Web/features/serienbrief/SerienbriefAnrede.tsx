@@ -1,1 +1,1 @@
-export function SerienbriefAnrede(){return <section><h3>Anrede</h3><p className="notice">Briefanrede – automatisch aus Mitgliedsdaten</p></section>;}
+export function SerienbriefAnrede(){return <div className="sb-automatic"><small>Anrede · automatisch aus Mitgliedsdaten</small><div>Sehr geehrte/r Gartenfreund/in [Vorname Nachname],</div></div>;}

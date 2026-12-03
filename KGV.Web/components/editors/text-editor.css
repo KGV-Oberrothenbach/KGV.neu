@@ -1,0 +1,23 @@
+.kgv-text-editor { width: 100%; min-width: 0; }
+.kgv-text-editor .kgv-text-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-weight: 650; margin-bottom: 6px; }
+.kgv-text-editor .kgv-text-heading small { font-size: 12px; font-weight: 400; }
+.kgv-text-editor .kgv-text-toolbar { display: flex; gap: 5px; flex-wrap: wrap; padding: 8px; background: #e8f1fb; border: 1px solid #3972bb; border-radius: 6px 6px 0 0; }
+.kgv-text-editor .kgv-text-toolbar button { min-height: 34px; padding: 6px 10px; background: #fff; color: #172033; border: 1px solid #94a3b8; border-radius: 4px; }
+.kgv-text-editor .kgv-text-toolbar button:disabled { opacity: .5; cursor: not-allowed; }
+.kgv-text-editor .kgv-text-surface { display: block; box-sizing: border-box; width: 100%; max-width: none; min-height: 440px; padding: 16px; border: 2px solid #3972bb; border-radius: 0 0 6px 6px; background: #f7fbff; color: #172033; font: 16px/1.65 system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical; overflow: auto; }
+.kgv-text-editor .kgv-text-surface[aria-readonly=true], .kgv-text-editor textarea:disabled { background: #f1f5f9; border-color: #94a3b8; }
+.kgv-text-editor .kgv-text-plain { min-height: 180px; }
+.kgv-text-editor .kgv-text-large { min-height: 72vh; }
+.kgv-text-editor .kgv-text-surface:focus-visible { outline: 3px solid #75b7fb; outline-offset: 2px; }
+.kgv-text-editor .kgv-text-surface:empty::before { content: attr(data-placeholder); color: #64748b; pointer-events: none; }
+.kgv-text-editor .kgv-text-surface p { margin: 0 0 .75em; }
+.kgv-text-editor .kgv-text-surface ul, .kgv-text-editor .kgv-text-surface ol { padding-inline-start: 1.5em; }
+.kgv-text-editor .kgv-text-surface ul { list-style: disc; }
+.kgv-text-editor .kgv-text-surface ol { list-style: decimal; }
+.kgv-text-editor .kgv-text-surface h3 { font-weight: 700; font-size: 1.2em; }
+.kgv-text-editor .kgv-text-surface table { width: 100%; border-collapse: collapse; }
+.kgv-text-editor .kgv-text-surface :is(td,th) { border: 1px solid #94a3b8; padding: 6px; }
+.kgv-text-editor .kgv-text-surface a { color: #164c98; text-decoration: underline; }
+.announcement-management .split-view { grid-template-columns: minmax(220px, .65fr) minmax(0, 1.65fr); }
+.announcement-management .detail-panel { min-width: 0; }
+@media (max-width: 950px) { .announcement-management .split-view { grid-template-columns: minmax(0,1fr); } }

@@ -1,4 +1,5 @@
 "use client";
+import { PlainTextEditor } from "../../components/editors/TextEditor";
 
 import { useState } from "react";
 import type { ClubContext } from "../../models/auth/club";
@@ -61,7 +62,7 @@ export function MaintenanceMaterialChangePanel({ club, session, assignment, cont
       <h4>Neuer Wartungsvertrag – grundlegende Änderung</h4>
       <p>Der bisherige Vertrag bleibt bis zum erfolgreichen Abschluss des neuen Prepared-Signaturvorgangs unverändert. Die neue 90xxx wird erst beim Signaturstart reserviert.</p>
       <label>Titel<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <label>Beschreibung<textarea value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      <PlainTextEditor label="Beschreibung" value={description} onChange={setDescription} />
       <label>Bereich<input value={area} onChange={(event) => setArea(event.target.value)} /></label>
       <label>Maximale Zuordnungen<input type="number" min="1" step="1" value={maxAssignments} onChange={(event) => setMaxAssignments(event.target.value)} /></label>
       <label><input type="checkbox" checked={exempt} onChange={(event) => setExempt(event.target.checked)} /> Von Pflichtstunden befreit</label>
