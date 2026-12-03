@@ -78,7 +78,17 @@ Deno.serve(async request => {
     if ((new URL(url).hostname === demoHost && !test) || (test && !address(test))) return json({ success: false, message: "Sicherer Testempfänger fehlt." }, 503);
     stage = "CLAIM";
     admin = createAdminClient(url);
-    const { data: claim, error: claimError } = await caller.rpc("fr209_claim_contract_dispatch", { p_versandinstanz_id: dispatchId });
+    const {data:dispatchKind,error:dispatchKindError}=await admin.from("versandinstanz").select("vertragsart").eq("id",dispatchId).maybeSingle();
+    if(dispatchKindError||!dispatchKind)return json({success:false,message:"Versand nicht berechtigt oder nicht beanspruchbar."},403);
+    const serial=dispatchKind.vertragsart==="serienbrief";
+    let serialSession:string|null=null;
+    if(serial){
+      try{const part=authorization.replace(/^Bearer\s+/i,"").split(".")[1].replace(/-/g,"+").replace(/_/g,"/");const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,"=")));if(claims.sub!==identity.user.id||typeof claims.session_id!=="string"||!/^[a-f0-9-]{36}$/i.test(claims.session_id))throw new Error();serialSession=claims.session_id;}
+      catch{return json({success:false,message:"Gültige Sitzung erforderlich."},403);}
+    }
+    const { data: claim, error: claimError } = serial
+      ? await caller.rpc("fr213_claim_serial_mail", {p_dispatch:dispatchId})
+      : await caller.rpc("fr209_claim_contract_dispatch", { p_versandinstanz_id: dispatchId });
     if (claimError || !Array.isArray(claim) || claim.length !== 1 || String(claim[0].id) !== String(dispatchId)) return json({ success: false, message: "Versand nicht berechtigt oder nicht beanspruchbar." }, 403);
     claimed = true;
     stage = "SNAPSHOT";
@@ -121,7 +131,9 @@ Deno.serve(async request => {
       const messageId = "<" + dispatch.idempotenzschluessel + "." + recipient.id + "@" + domain + ">";
       // Durable authorization/idempotency fence. Failure is closed BEFORE SMTP.
       stage = "RESERVATION";
-      const { data: reserved, error: reserveError } = await admin.rpc("fr209_reserve_contract_mail", { p_dispatch: dispatchId, p_recipient: recipient.id, p_actor: identity.user.id });
+      const { data: reserved, error: reserveError } = serial
+        ? await admin.rpc("fr213_reserve_serial_mail", {p_dispatch:dispatchId,p_recipient:recipient.id,p_actor:identity.user.id,p_session:serialSession})
+        : await admin.rpc("fr209_reserve_contract_mail", { p_dispatch: dispatchId, p_recipient: recipient.id, p_actor: identity.user.id });
       if (reserveError || reserved !== true) throw new Error("Reservation denied");
       reservedKey = `contract:${dispatchId}:${recipient.id}`;
       smtpStarted = true;

@@ -1,0 +1,18 @@
+"use client";
+import { useRef, useState } from "react";
+import { useAuth } from "../auth/AuthProvider";
+import type { ClubContext } from "../../models/auth/club";
+import type { BrowserSession } from "../../lib/supabase-auth";
+import type { CommunicationItem } from "../../models/communication/communication-item";
+import { callSupabaseRpc } from "../../lib/supabase/rpc-client";
+import { invokeEdgeFunction } from "../../lib/supabase/edge-client";
+import { completePrintCommunicationItem } from "../../repositories/communication/communication-repository";
+import { serialPdf } from "../serienbrief/SerienbriefLauf";
+export function SerialOutputActions({club,session,item,userId,onChanged}:{club:ClubContext;session:BrowserSession;item:CommunicationItem;userId:string;onChanged:()=>void|Promise<void>}){
+ const {fachrechteV2}=useAuth();const [busy,setBusy]=useState(false),[message,setMessage]=useState("");const lock=useRef(false);
+ const mail=item.vorgangstyp==="mail",print=item.vorgangstyp==="druck",allowed=(mail||print)&&fachrechteV2?.some(r=>r.code===(mail?"vertrag.versenden":"druck.verwalten")&&r.erlaubt)===true,mine=item.zugewiesen_an===userId;
+ const actionable=["mail_bereit","druck_bereit","fehler"].includes(item.status);
+ if(!allowed)return null;
+ const act=async(kind:"claim"|"release"|"pdf"|"print"|"mail")=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage("");try{const ctx={club,session};if(kind==="claim"||kind==="release"){const rows=await callSupabaseRpc<CommunicationItem[]>(ctx,"fr213_serial_assign_output",{p_id:item.id,p_claim:kind==="claim"});if(rows.length!==1||rows[0].id!==item.id||rows[0].zugewiesen_an!==(kind==="claim"?userId:null))throw new Error("Zuweisung nicht bestätigt.");}else if(kind==="pdf"){const blob=await serialPdf(ctx,{action:"serienbrief_output_download",output_id:item.id});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`Serienbrief_${item.id}.pdf`;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);return;}else if(kind==="print"){if(!window.confirm("Wurde das PDF tatsächlich vollständig gedruckt?"))return;await completePrintCommunicationItem(club,session,item.id,userId);}else{if(!window.confirm("Dieses Schreiben jetzt per E-Mail versenden?"))return;const dispatch=await callSupabaseRpc<number>(ctx,"fr213_serial_dispatch_id",{p_id:item.id});if(!dispatch)throw new Error("Versandauftrag fehlt.");const result=await invokeEdgeFunction<{success:boolean;versandinstanz_id:number}>(ctx,"kgv-send-contract-documents",{versandinstanz_id:dispatch});if(!result.success||Number(result.versandinstanz_id)!==Number(dispatch))throw new Error("Versand nicht bestätigt.");}await onChanged();}catch(c){setMessage(c instanceof Error?c.message:"Aktion fehlgeschlagen.");await onChanged();}finally{lock.current=false;setBusy(false);}};
+ return <div className="sb-actions">{actionable&&item.zugewiesen_an===null&&<button type="button" disabled={busy} onClick={()=>void act("claim")}>Übernehmen</button>}{mine&&<><button type="button" disabled={busy} onClick={()=>void act("pdf")}>PDF herunterladen</button>{actionable&&<button type="button" disabled={busy} onClick={()=>void act("release")}>Freigeben</button>}{item.status==="druck_bereit"&&<button type="button" disabled={busy} onClick={()=>void act("print")}>Druck erledigt</button>}{mail&&(item.status==="mail_bereit"||item.status==="fehler")&&<button type="button" disabled={busy} onClick={()=>void act("mail")}>E-Mail versenden</button>}</>}{message&&<p role="alert" className="notice">{message}</p>}</div>;
+}

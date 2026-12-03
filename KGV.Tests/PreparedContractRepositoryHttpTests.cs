@@ -130,17 +130,18 @@ public sealed class PreparedContractRepositoryHttpTests
     }
 
     [Fact]
-    public async Task CompletePrint_Uses_the_existing_print_completion_transition()
+    public async Task CompletePrint_Uses_independent_print_rpc()
     {
-        var handler = new RecordingHandler(Response(Item(2, PreparedContractConstants.Completed)));
+        var handler = new RecordingHandler(Response(Item(2, PreparedContractConstants.Completed) with { Vorgangstyp = "druck" }));
 
         await Repository(handler).CompletePrintAsync(ItemId);
 
         var request = Assert.Single(handler.Requests);
-        Assert.Contains("vorgangstyp=eq.druck&status=eq.druck_bereit", request.Uri);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Contains("rpc/fr213_complete_print", request.Uri);
         using var body = JsonDocument.Parse(request.Body);
-        Assert.Equal(PreparedContractConstants.Completed, body.RootElement.GetProperty("status").GetString());
-        Assert.True(body.RootElement.TryGetProperty("gedruckt_am", out _));
+        Assert.Equal(ItemId, body.RootElement.GetProperty("p_id").GetInt64());
+        Assert.Single(body.RootElement.EnumerateObject());
     }
 
     [Fact]

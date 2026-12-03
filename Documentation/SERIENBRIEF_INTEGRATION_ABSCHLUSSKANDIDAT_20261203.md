@@ -1,0 +1,46 @@
+# Serienbriefintegration – Abschlusskandidat 03.12.2026
+
+## Basis und Grenzen
+
+- `main` / `23429add6c10d8ae4cebbc793058ec17d7a61c8f`, 321 Migrationen im Git-Basisstand.
+- DemoDB `ymxhszxfutjnljiuciyj`: Migration `20261203164735_independent_print_completion` bereits installiert, 322 Migrationen. Installierter SQL-MD5: `1928c5be29ae79ab9bb69d9601c62644`.
+- `20261203171000_serial_letter_workflow` ist eine neue **noch nicht installierte** Migrationsdatei. Die beiden SHA-256-Platzhalter werden vor dem Staging aus den exakten Git-Blobs für Briefbogen v2 ersetzt. Kein Migrationspush durch das Installationsskript.
+- ProduktivDB, Release, WPF: unverändert. Kein Commit oder Push vor Demo-Abnahme.
+- Serienbrief-Erstellung und spezielle Ausgabeaktionen in Web. Die gemeinsame .NET-Druckabschlussoperation wird ebenfalls auf die unabhängige RPC umgestellt. Die vollständige Serienbriefbedienung in MAUI ist nicht Teil dieses Kandidaten; spezielle Übernahme/Versandaktionen zunächst über Web.
+
+## Fachlicher Ablauf im Quellcode
+
+1. Export `zaehler_eichfaelligkeit` mit den freigegebenen Feldern und eindeutigen Empfängerzeilen. Auswahl-Hashes binden alle Werte und technischen Objekt-IDs. Keine beliebigen Empfänger-ID- oder PDF-Uploads.
+2. Server prüft gültige Sitzung, `serienbrief.erstellen`, Auswertungs-/Export- und Quellrechte; führt den Export erneut mit Benutzer-JWT aus und vergleicht die ausgewählten Zeilen.
+3. Ein Lauf friert Empfänger, Vorlagentexte, Freifelder, Vereinsangaben, Datum und den konkreten Briefbogen v2 ein. Die vorhandene HTML-Ansicht bleibt unverbindlicher Entwurf. Die serverseitige PDF-Vorschau verwendet den v2-Feldvertrag. Rich-Text-Untermenge: Absätze, Umbrüche, fett/kursiv/unterstrichen/durchgestrichen, Listen; unbekannte Formatierung wird abgewiesen. Überlänge des Haupttextes wird auf Folgeseiten verteilt. Überlauf fester Adress-/Kopf-/Fußfelder wird nicht still abgeschnitten.
+4. Erst eine separate bestätigte Aktion erzeugt Archiv- und Ausgabeobjekte. Lauf-ID, Zeilenhash, reservierte Drive-Datei-ID und PDF-Hash dienen als Wiederaufnahmeanker. Datei wird über die bestehende Drive-Upload-Infrastruktur hochgeladen und erneut heruntergeladen/gehasht, bevor die transaktionale Datenbankfinalisierung erfolgt. Keine neue Storage-Dokumentablage. Ein wiederholter Abschluss soll dieselben Objekt-IDs liefern.
+5. Mail bei gültiger Adresse und aktueller, beim Laufstart vorhandener Einwilligung; sonst Druck. Versand ist eine separate Aktion über die vorhandene Versand-Edge und Reservierungstabelle. Nach unklarem SMTP-Ergebnis kein automatischer erneuter Versand. Druckabschluss über `fr213_complete_print` mit `druck.verwalten`, gültiger Sitzung, Zuweisung und Objektbereich. Leserechte bleiben von Bearbeitungsrechten getrennt.
+6. Die alten Vertragsversand-RPCs bleiben für alte Vertragstypen erhalten; neue Spezial-RPCs für Serienbriefausgaben. Keine neue Fachrechteliste. Die aktive v1-Vorlage bleibt unverändert; explizite Serienbrief-Version v2 wird zusätzlich veröffentlicht (inaktiv als allgemeine Standardversion).
+
+## Nachweise / nicht behauptete Ergebnisse
+
+- Demo-SQL-Test `fr213_complete_print`: mit temporären synthetischen Testprozessen und einem synthetischen vorhandenen PDF-Datensatz, Rollen-/Sessionkontext und transaktionalem Rollback. Neun Prüfpunkte bestanden: ohne Recht, außerhalb Objektbereich, fremde Zuweisung, fehlendes PDF abgewiesen; positiver Abschluss ohne Vorgangsbearbeitungsrecht; idempotente Wiederholung, persistierter Abschluss, nachträglicher Entzug abgewiesen; Rücksetz-Fingerprint identisch. Keine echte HTTP-Sitzung für diesen Test verwendet.
+- Sieben Node-Unit-Tests des neuen reinen Verarbeitungskerns bestanden: stabile Zeilenhashes, freigegebene Exportwerte, Platzhalter und Escaping, Rich-Text-Parser, Umbruch ohne Zeichenverlust, Mailrouting, Eingabeprüfung.
+- TypeScript-Syntaxprüfung (Transpilation, keine vollständige Typprüfung) der vier neuen TS/TSX-Dateien bestanden. JS-Syntaxprüfungen durchgeführt.
+- Web-/MAUI-/Core-Build, Deno-Typprüfung und Git-Integration erfolgen im lokalen Installationslauf. Die neuen SQL-Funktionen des Serienbrieflaufs sind noch nicht auf Demo ausgeführt und nicht als SQL-/HTTP-getestet zu betrachten. Das v2-PDF konnte im Chat-Container nicht binär aus dem privaten Repo gelesen werden. Keine maßstabgetreue Sichtprüfung behauptet.
+
+## Demo-Abnahme (vor Commit/Push)
+
+- Vollständigen lokalen Build-/Testbericht und geprüften Index-Tree kontrollieren. Deno-Typecheck muss vor Edge-Rollout bestanden sein. SQL-Kandidat auf Demo gegen tatsächliche Trigger, Constraints und RLS prüfen. Neue SQL-Migration nur auf Demo anwenden; vorhandene Druckmigration nicht wiederholen.
+- Die exakten v2-Dateien unter `templates/briefbogen-allgemein/v2/` im privaten `pdf-templates` Bucket bereitstellen, keine bestehenden Versionen überschreiben. Download und SHA-256-Abgleich vor Katalogveröffentlichung. V1 bleibt aktiv. Nur `npx --yes supabase@2.121.0`, isolierter Arbeitsordner, Demo-Projektreferenz geprüft. Keine Veröffentlichung auf ProduktivDB.
+- Beide geänderten Edge Functions auf Demo bereitstellen (`kgv-upload-document`, `kgv-send-contract-documents`), bestehende JWT-Konfiguration und Demo-Transportabsicherung erhalten.
+- Authentifizierter E2E: synthetisches Konto C (990000401), Admin (910001), nur synthetische Export-/Dokumentobjekte. Ohne Serienbriefrecht und mit fremder Lauf-/Brief-ID abgewiesen. Mit den erforderlichen Rechten Export, Auswahl, Laufstart, Vorschau, PDF-Download, Archivierung, wiederholte Archivierung, Wiederaufnahme und Rechteentzug prüfen. Unabhängige Kontrolle genau eines Dokumentes/Erzeugungsvorgangs/Ausgabeobjekts pro Zeile, korrekter Dokumentinhalt und Drive-SHA-256. Mail- und Druckzweig getrennt positiv prüfen, Mail ausschließlich mit bestätigtem Demo-Testempfänger (nie reale Empfänger); unklare Versandresultate und Doppelversand verhindern. Print-RPC positiv und negativ einschließlich Wiederholung sowie nach Rechteentzug mit echtem JWT prüfen.
+- Browser/Android: A4-Briefbogen, Empfängerblock, Kopf/Fuß, lange Texte und PDF-Ausgabe visuell prüfen; Web-Spezialausgabeaktionen, Druckabschluss in beiden Clients und bestehende Vertragsabläufe als Regression. Temporäre Rechte und synthetische Testzuweisungen wiederherstellen, Audit erhalten.
+
+**Status: Quellcode-Abschlusskandidat, keine vollständige Demo- oder Produktionsabnahme.**
+
+## Abschlussnachweis 03.12.2026 (ersetzt den vorläufigen Status oben)
+
+- Basis: `23429add6c10d8ae4cebbc793058ec17d7a61c8f`, getesteter Index-Tree `88b7f146e00a96537d534c01764737165d99cc12`. Web-/MAUI-Build und Core-/Vertragstests bestanden; nach alleiniger Ergänzung von `ARCHIVE_CONFLICT` in `ApiErrorCode` beide Deno-Typechecks und die Core-/Vertragstests bestanden. Keine weitere Anwendungscodeänderung im Abschluss.
+- DemoDB: 323 Migrationen. Druckmigration SHA-256 `4570b5972b83d3f9eff3f90d3e209df6cecfe3fd89885da1cf0f7ca7b911e23c`; Serienbriefmigration Git-Blob `97d3a560a9fb8b35db18b7e9a634fb395894b92b`, SHA-256 `474ddb1829f142069e4799118ed6f0a9a44d7e16f0e52d28f9a0d34b49161ca4`. Die 35 in der CLI-Historie gespeicherten SQL-Anweisungen entsprechen dem Paket (ohne Statement-Trennzeichen und Zwischenraum; Konkatenat SHA-256 `c39df3570a1f7b10285809302201f71eade443aa43d647582c8d62715b13a284`). SQL-Rollback-Prüfung bestanden.
+- Briefbogen v2 veröffentlicht, v1 weiterhin aktiv. Beide privaten Storage-Dateien nach Upload heruntergeladen und gehasht. PDF-Renderprobe: 1 und 2 Seiten, deterministischer Wiederholungshash, fester Feldüberlauf abgewiesen. Edge-Deployments auf Demo: kgv-upload-document v28, kgv-send-contract-documents v15, ACTIVE.
+- Authentifizierter HTTP-E2E: 131/131 Prüfpunkte, abgeschlossen 2026-12-03T21:10:48.2915766Z, siehe `tools/SerialRepair/http-e2e/SERIENBRIEF_HTTP_E2E_20261203.json`. Zwei echte Benutzersitzungen, Exportfingerprints, Manipulations-/Fremdzugriffsschutz, Vorschau/Archiv-Hash, Wiederaufnahme und Idempotenz, Spezialrechte, alter JWT nach Entzug. Echter Demo-SMTP-Testversand über obligatorische Testempfängerumleitung, Druckabschluss simuliert (kein physischer Ausdruck).
+- Unabhängige SQL-Kontrolle: Lauf `5fcce8d7-00bc-4790-8d16-0ce912033301`, genau 2 Briefe; Dokumente 42/43, Erzeugungsvorgänge 46/48, Ausgabe 47 (Druck erledigt) und 49 (Mail erledigt), Versandinstanz 8 (versendet), genau 1 erfolgreicher Versandversuch und 1 versendeter Empfänger. Dokumentreferenzen, Drive-ID-Bezüge, Dateigrößen und PDF-Hashes entsprechen dem Lauf und Testbericht. Neun Berechtigungsauditeinträge (acht Ausnahmen, ein Reset). Konto C 990000401 wieder Mitglied mit 0 Zusatzrollen, 0 Ausnahmen, 0 effektiven Sonderrechten. Synthetische Testobjekte und Audit bleiben erhalten; Prüfkonto 910029 weiterhin Mitglied ohne Sonderrechte.
+- Offen: praktische Web-/MAUI-UI-Abnahme einschließlich visueller PDF-Kontrolle, physischer Ausdruck, Regression bestehender Vertragsabläufe und positiver Aufnahmebeschluss, AWR-Test-Zwischenstand. Spezielle Serienbriefbedienung über Web; vollständige MAUI-Serienbriefbedienung nicht Bestandteil des Auftragsstands. ProduktivDB unverändert (zuletzt 318 Migrationen); kein Produktionsrelease, WPF ausgeschlossen.
+
+**Status: Demo-Rollout und authentifizierte HTTP-E2E-Abnahme erfolgreich; praktische UI-Abnahme offen.**

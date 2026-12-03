@@ -123,8 +123,8 @@ public sealed class PreparedContractRepository : IPreparedContractRepository
 
     public async Task CompletePrintAsync(long id, CancellationToken cancellationToken = default)
     {
-        var records = await PatchAsync($"kommunikationsvorgang?id=eq.{id}&vorgangstyp=eq.druck&status=eq.druck_bereit&zugewiesen_an=eq.{CurrentUserId()}", new { status = PreparedContractConstants.Completed, gedruckt_am = DateTimeOffset.UtcNow }, cancellationToken);
-        if (records.Count != 1)
+        var records = await SendAsync(HttpMethod.Post, "rpc/fr213_complete_print", JsonSerializer.SerializeToElement(new { p_id = id }), cancellationToken);
+        if (records.Count != 1 || records[0].Id != id || records[0].ZugewiesenAn != CurrentUserId() || records[0].Status != PreparedContractConstants.Completed || records[0].Vorgangstyp != "druck")
             throw new PreparedContractConflictException("Der Druckauftrag wurde zwischenzeitlich geändert oder ist nicht Ihnen zugewiesen.");
     }
 

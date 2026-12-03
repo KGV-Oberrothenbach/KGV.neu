@@ -1,0 +1,690 @@
+{
+  "purpose": "SERIENBRIEF_HTTP_E2E",
+  "project": "ymxhszxfutjnljiuciyj",
+  "testMemberId": 990000401,
+  "status": "HTTP_TESTS_OK",
+  "checks": [
+    {
+      "name": "Anmeldung admin",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Anmeldung mitglied",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Kontenliste",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Nur vorgesehene Demo-Testkonten",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Kontenliste",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Mitgliedsstandard persistent: Rolle, Zusatzrollen, Ausnahmen",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Mitgliedsstandard persistent: keine Sonderrechte",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Mitglied ohne Serienbriefrecht: Lauf verboten",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Anonym: Lauf verboten",
+      "pass": true,
+      "http": 401
+    },
+    {
+      "name": "Ohne Serienbriefrecht keine Laufdaten",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Testrecht serienbrief.erstellen gewaehren",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: serienbrief.erstellen = True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Testrecht auswertung.lesen gewaehren",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: auswertung.lesen = True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Testrecht export.ausfuehren gewaehren",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: export.ausfuehren = True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Testrecht zaehler.lesen gewaehren",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: zaehler.lesen = True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Testrecht mitglied.lesen gewaehren",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: mitglied.lesen = True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Testrecht parzelle.lesen gewaehren",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: parzelle.lesen = True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: vorgang.bearbeiten = False",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: dokument.verwalten = False",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: druck.verwalten = False",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: vertrag.versenden = False",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Autorisierter Zaehlerexport",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Ausschliesslich zwei synthetische Empfaenger ausgewaehlt",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Eindeutige Export-Fingerprints",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Manipulierter Export-Fingerprint abgewiesen",
+      "pass": true,
+      "http": 409
+    },
+    {
+      "name": "Positiver Serienbrieflauf",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Gespeicherter Lauf mit genau zwei Briefen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Wiederholung derselben Lauf-ID",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Gespeicherter Lauf mit genau zwei Briefen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Keine doppelten Briefe bei Wiederholung",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Eingefrorener Lauf lehnt abweichenden Inhalt ab",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Laufhistorie zur Wiederaufnahme",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Anderes Konto sieht keine privaten Laufdaten",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Exakter synthetischer Empfaenger druck",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Fremder Brief: PDF verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Fremder Brief: Archivierung verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Verbindliche PDF-Vorschau druck",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "PDF-Vorschau erneut",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Vorschau byteidentisch",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Gespeicherter Lauf mit genau zwei Briefen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Vorschau erzeugt keinen Archiv- oder Ausgabeauftrag",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Echte Drive-Archivierung druck",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Archiv-Retry mit identischen Objekt-IDs",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Archiv-PDF erneut von Drive lesen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Vorschau und Archiv-PDF SHA256 identisch",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Archivdokument 42 unabhaengig gelesen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 46",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Dokumententstehung und Ausgabe sind eindeutig verknuepft",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 47",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Ausgabeweg und Objektbezug persistent",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Archivierung hat nicht versendet oder gedruckt (neuer Lauf)",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Ausgabe ohne Spezialrecht: Uebernahme verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Ausgabe ohne Spezialrecht: PDF verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Exakter synthetischer Empfaenger mail",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Fremder Brief: PDF verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Fremder Brief: Archivierung verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Verbindliche PDF-Vorschau mail",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "PDF-Vorschau erneut",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Vorschau byteidentisch",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Gespeicherter Lauf mit genau zwei Briefen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Vorschau erzeugt keinen Archiv- oder Ausgabeauftrag",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Echte Drive-Archivierung mail",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Archiv-Retry mit identischen Objekt-IDs",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Archiv-PDF erneut von Drive lesen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Vorschau und Archiv-PDF SHA256 identisch",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Archivdokument 43 unabhaengig gelesen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 48",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Dokumententstehung und Ausgabe sind eindeutig verknuepft",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 49",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Ausgabeweg und Objektbezug persistent",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Archivierung hat nicht versendet oder gedruckt (neuer Lauf)",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Ausgabe ohne Spezialrecht: Uebernahme verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Ausgabe ohne Spezialrecht: PDF verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Druckabschluss ohne Druckrecht",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Testrecht druck.verwalten gewaehren",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: druck.verwalten = True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Druckrecht erlaubt keine Mailuebernahme",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 47",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Ausgabezuweisung 47 claim=True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 47",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Zuweisung persistent 47",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Ausgabezuweisung 47 claim=True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 47",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Zuweisung persistent 47",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Ausgabezuweisung 47 claim=False",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 47",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Zuweisung persistent 47",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Freigegebenes PDF ohne Zuweisung verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Ausgabezuweisung 47 claim=True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 47",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Zuweisung persistent 47",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Zugewiesenes Druck-PDF herunterladen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Druck-PDF stimmt mit Archiv ueberein",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Positiver simulierter Druckabschluss ohne allgemeines Bearbeitungsrecht",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Druckabschluss-Retry ohne erneuten Zeitstempel",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 47",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Druckabschluss persistent",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Testrecht vertrag.versenden gewaehren",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Bestehendes Mitglied-JWT: vertrag.versenden = True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 49",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Ausgabezuweisung 49 claim=True",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 49",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Zuweisung persistent 49",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Zugewiesenes Mail-PDF herunterladen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Mail-Anhang stimmt mit Archiv ueberein",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Versandinstanz persistent zugeordnet",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Fremdes Konto: Mailversand nicht freigegeben",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 49",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Positiver Demo-SMTP-Testversand",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Unabhaengige Ausgabe-Persistenz 49",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Mailabschluss persistent",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Doppelversand derselben Instanz verhindert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Gespeicherter Lauf mit genau zwei Briefen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Genau zwei vollstaendig archivierte und abgeschlossene Briefe",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Laufhistorie zeigt zwei archivierte Briefe",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Testausnahmen entfernen",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Kontenliste",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Mitgliedsstandard persistent: Rolle, Zusatzrollen, Ausnahmen",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Mitgliedsstandard persistent: keine Sonderrechte",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Alter JWT nach Entzug: Archiv-PDF verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Alter JWT nach Entzug: Ausgabe-PDF verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Alter JWT nach Entzug: Druckabschluss verweigert",
+      "pass": true,
+      "http": 403
+    },
+    {
+      "name": "Kontenliste",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Kontenliste",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "Mitgliedsstandard persistent: Rolle, Zusatzrollen, Ausnahmen",
+      "pass": true,
+      "http": 0
+    },
+    {
+      "name": "Mitgliedsstandard persistent: keine Sonderrechte",
+      "pass": true,
+      "http": 200
+    }
+  ],
+  "cleanup": "Konto C wieder auf Ausgangsstand; synthetische Testdaten, Lauf, Dokumente, Ausgaben und Audit bleiben erhalten",
+  "error": null,
+  "runId": "5fcce8d7-00bc-4790-8d16-0ce912033301",
+  "outputs": [
+    {
+      "letterId": "a60c5fa6-b26a-4f14-bb27-ab46296a8613",
+      "memberId": 990003301,
+      "documentId": 42,
+      "outputId": 47,
+      "route": "druck",
+      "sha256": "9e290b4cbf39a253b44c1f346d327413f69fce9c689b1676c7c487988e63c98f",
+      "dispatchId": null
+    },
+    {
+      "letterId": "10781a51-9276-473a-9758-3357cd0009d2",
+      "memberId": 990003302,
+      "documentId": 43,
+      "outputId": 49,
+      "route": "mail",
+      "sha256": "325f2ea38bd75fcb938177a8535cffcde5e914c6d60545161f81355770a9ebfa",
+      "dispatchId": 8
+    }
+  ],
+  "mailAttempted": true,
+  "mailConfirmed": true,
+  "indexTree": "88b7f146e00a96537d534c01764737165d99cc12",
+  "finishedUtc": "2026-12-03T21:10:48.2915766Z"
+}

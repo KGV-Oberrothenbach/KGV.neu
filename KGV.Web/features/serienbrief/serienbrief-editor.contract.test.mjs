@@ -25,5 +25,12 @@ test("template selection and persistence are wired through the existing RPC and 
   assert.match(start,/Vorhandene Vorlage verwenden/);
   assert.match(repo,/speichere_serienbrief_vorlage/);
   assert.match(repo,/serienbrief_vorlage_freifeld/);
-  assert.match(read("./SerienbriefVorschau.tsx"),/noch nicht angeschlossen/);
+  assert.match(read("./SerienbriefVorschau.tsx"),/<SerienbriefLauf/);
+  const run=read("./SerienbriefLauf.tsx");
+  assert.match(run,/serienbrief_begin/);
+  assert.match(run,/serienbrief_preview/);
+  assert.match(run,/serienbrief_archive/);
+  assert.match(run,/fr213_serial_history/);
+  assert.match(run,/!reviewed/);
+  assert.doesNotMatch(run,/kgv-send-contract-documents/);
 });

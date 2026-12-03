@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { handleSerialLetter } from "./serial-letter.ts";
 import { stampHistoricalContractPdf } from "./historical-contract-pdf.ts";
 
 const corsHeaders = {
@@ -22,6 +23,7 @@ type DriveUploadResult = {
 };
 
 type ApiErrorCode =
+  | "ARCHIVE_CONFLICT"
   | "OPERATION_CONFLICT"
   | "OPERATION_IN_PROGRESS"
   | "PDF_STAMP_ERROR"
@@ -790,6 +792,23 @@ Deno.serve(async (req) => {
     if (req.method === "POST" && (req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
       const payload = await req.json() as DownloadDocumentRequest & ArchiveDocumentRequest & HistoricalContractNumberRequest;
       const action = (payload.action ?? "").trim().toLowerCase();
+      if (action.startsWith("serienbrief_")) {
+        const auth = await authenticateDocumentUser(authHeader);
+        if (!auth.ok) return json(401, { message: "Keine gültige Anmeldung." });
+        return await handleSerialLetter(auth, authHeader, { ...payload, action } as unknown as Record<string, unknown>, {
+          allocate: async () => await allocateDriveFileId(await getGoogleAccessToken()),
+          upload: async (memberId, name, bytes, fileId) => {
+            const token = await getGoogleAccessToken();
+            const root = readGoogleDriveRootFolderId();
+            await verifyDriveRootFolder(token, root);
+            let parent = root;
+            for (const segment of buildStorageSegments("mitglied", memberId)) parent = await ensureFolder(token, parent, segment);
+            const result = await uploadFileToDrive({ accessToken: token, parentId: parent, fileName: name, file: new File([new Uint8Array(bytes)], name, { type: "application/pdf" }), fileId });
+            if (result.id !== fileId) throw new Error("Serienbrief-Datei-ID stimmt nicht.");
+          },
+          download: async id => new Uint8Array(await (await downloadDriveDocument(await getGoogleAccessToken(), id)).arrayBuffer())
+        });
+      }
       if (action === "archive") {
         const documentId = Number(payload.document_id);
         const password = (payload.archive_password ?? "").trim();
