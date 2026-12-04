@@ -141,8 +141,12 @@ public sealed class KommunikationPage : ContentPage
             var currentUserId = CurrentUserId();
 
             var contracts = await _repository.ListForAreaAsync(FixedArea, _showAllHistory);
-            var members = (await _supabaseService.GetMitgliederAsync()).ToDictionary(member => member.Id);
-            var parcels = (await _supabaseService.GetAllParzellenAsync()).ToDictionary(parcel => parcel.Id);
+            var members = FixedArea == CommunicationArea.Print && !CanManage
+                ? new Dictionary<int, MitgliedRecord>()
+                : (await _supabaseService.GetMitgliederAsync()).ToDictionary(member => member.Id);
+            var parcels = FixedArea == CommunicationArea.Print && !CanManage
+                ? new Dictionary<int, ParzelleRecord>()
+                : (await _supabaseService.GetAllParzellenAsync()).ToDictionary(parcel => parcel.Id);
             var filtered = contracts.Where(contract => MatchesFilter(contract, currentUserId)).OrderByDescending(contract => contract.BearbeitetAm).ToList();
             _items.Clear();
             foreach (var contract in filtered)
@@ -438,6 +442,39 @@ public sealed class KommunikationPage : ContentPage
         }
     }
 
+    private async Task OpenPrintPdfAsync(SignatureListItem item)
+    {
+        if (!CanPrint || FixedArea != CommunicationArea.Print || !item.CanCompletePrint)
+            return;
+
+        try
+        {
+            var current = await _repository.LoadAsync(item.Contract.Id);
+            if (current.ZugewiesenAn != CurrentUserId()
+                || current.Vorgangstyp != "druck"
+                || current.Status != "druck_bereit"
+                || current.FinalDokumentId is not > 0)
+                throw new InvalidOperationException("Der Druckauftrag ist nicht mehr verfügbar.");
+
+            var document = await _supabaseService.GetDokumentByIdAsync(current.FinalDokumentId.Value);
+            if (document is null
+                || !string.Equals(document.MimeType, "application/pdf", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Das Druck-PDF ist nicht verfügbar.");
+
+            var bytes = await _supabaseService.DownloadDokumentContentAsync(document);
+            if (bytes is not { Length: > 4 }
+                || bytes[0] != 37 || bytes[1] != 80
+                || bytes[2] != 68 || bytes[3] != 70 || bytes[4] != 45)
+                throw new InvalidOperationException("Das Druck-PDF konnte nicht geladen werden.");
+
+            await Navigation.PushAsync(new PdfViewerPage(document.Dateiname, bytes));
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync("Druckausgabe", ex.Message, "OK");
+        }
+    }
+
     private async Task CompletePrintAsync(SignatureListItem item)
     {
         if (!CanPrint || FixedArea != CommunicationArea.Print || !item.CanCompletePrint)
@@ -472,13 +509,20 @@ public sealed class KommunikationPage : ContentPage
         action.SetBinding(Button.TextProperty, nameof(SignatureListItem.PrimaryAction));
         action.SetBinding(IsVisibleProperty, nameof(SignatureListItem.CanOpen));
         action.Clicked += async (sender, _) => { if (sender is Button { BindingContext: SignatureListItem item }) await OpenAsync(item); };
+        var openPrint = new Button { Text = "Druck-PDF öffnen", HorizontalOptions = LayoutOptions.Start };
+        openPrint.SetBinding(IsVisibleProperty, nameof(SignatureListItem.CanCompletePrint));
+        openPrint.Clicked += async (sender, _) =>
+        {
+            if (sender is Button { BindingContext: SignatureListItem item })
+                await OpenPrintPdfAsync(item);
+        };
         var completePrint = new Button { Text = "Druck erledigt", HorizontalOptions = LayoutOptions.Start };
         completePrint.SetBinding(IsVisibleProperty, nameof(SignatureListItem.CanCompletePrint));
         completePrint.Clicked += async (sender, _) => { if (sender is Button { BindingContext: SignatureListItem item }) await CompletePrintAsync(item); };
         var discard = new Button { Text = "Verwerfen", HorizontalOptions = LayoutOptions.Start, TextColor = Colors.DarkRed };
         discard.SetBinding(IsVisibleProperty, nameof(SignatureListItem.CanDiscard));
         discard.Clicked += async (sender, _) => { if (sender is Button { BindingContext: SignatureListItem item }) await DiscardAsync(item); };
-        return new Border { Stroke = Colors.LightGray, Padding = 12, Content = new VerticalStackLayout { Spacing = 4, Children = { title, details, status, assignment, claim, action, completePrint, discard } } };
+        return new Border { Stroke = Colors.LightGray, Padding = 12, Content = new VerticalStackLayout { Spacing = 4, Children = { title, details, status, assignment, claim, action, openPrint, completePrint, discard } } };
     }
 
     private bool MatchesFilter(KommunikationsvorgangDto contract, Guid currentUserId) => _filter switch
@@ -528,7 +572,7 @@ public sealed class KommunikationPage : ContentPage
         { CanManage = canManage; CanPrint = canPrint; Contract = contract; MemberName = memberName; GardenNumber = gardenNumber; IsMine = contract.ZugewiesenAn == currentUserId; Area = area; IsUnassigned = contract.ZugewiesenAn is null && area is not CommunicationArea.Sent and not CommunicationArea.History && contract.Status is (PreparedContractConstants.Prepared or PreparedContractConstants.ReadyForSignature); }
         public KommunikationsvorgangDto Contract { get; } public string MemberName { get; } public string? GardenNumber { get; } public bool IsMine { get; } public bool IsUnassigned { get; } public CommunicationArea Area { get; }
         public string DocumentType => Contract.Dokumenttyp == PreparedContractConstants.MembershipApplication ? "Mitgliedsantrag" : Contract.Dokumenttyp == PreparedContractConstants.MaintenanceContract ? "Wartungsvertrag" : string.IsNullOrWhiteSpace(Contract.Dokumenttyp) ? "Kommunikationsvorgang" : Contract.Dokumenttyp;
-        public string Details => GardenNumber is null ? MemberName : $"{MemberName} · Garten {GardenNumber}";
+        public string Details => Area == CommunicationArea.Print ? $"Vorgang {Contract.Id} · Dokument {Contract.FinalDokumentId}" : GardenNumber is null ? MemberName : $"{MemberName} · Garten {GardenNumber}";
         public string Status => Contract.Status switch { PreparedContractConstants.Prepared => "Vorbereitet", PreparedContractConstants.ReadyForSignature => "Zur Signatur", PreparedContractConstants.FinalReview => "Letzte Prüfung", "mail_bereit" => "Versandbereit", "wird_versendet" => "Wird versendet", "druck_bereit" => "Druckbereit", PreparedContractConstants.Completed => "Erledigt", "fehler" => "Fehler", "abgebrochen" => "Abgebrochen", PreparedContractConstants.Discarded => "Verworfen", _ => Contract.Status };
         public string PrimaryAction => Contract.Status == PreparedContractConstants.FinalReview ? "Letzte Prüfung" : "Zur Signatur";
         public bool CanManage { get; }
