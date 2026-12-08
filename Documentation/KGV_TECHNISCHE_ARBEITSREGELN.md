@@ -1,6 +1,6 @@
 # KGV Software – Verbindliche technische Arbeitsregeln
 
-**Stand:** 27.11.2026
+**Stand:** 08.12.2026
 **Geltung:** Alle neuen Chats, Startprompts, Reparaturblöcke, Fachrechte-Arbeitspakete, Prüfungen und Weiterentwicklungen der KGV-Software.
 
 > **Verbindliche Startregel:** Vor Beginn jeder neuen Arbeit diese Datei auf `main` lesen und als technische Arbeitsgrundlage berücksichtigen. Jeder Startprompt muss auf diese Datei verweisen. Bei erkennbarem Änderungs- oder Ergänzungsbedarf den Nutzer ausdrücklich fragen, ob diese Datei erweitert oder angepasst werden soll. Regeländerungen erst nach Zustimmung durchführen.
@@ -129,6 +129,23 @@ Die zwei Demo-Testpasswörter liegen lokal mit Windows-DPAPI verschlüsselt vor.
 - Anwendungscode nach erfolgreich überprüftem Test- und Commitstand bei Bedarf mittels AWR als **`Test / Zwischenstand`** bereitstellen. **Kein Produktionsrelease ohne Freigabe.**
 - Abschlussprotokoll mit Branch/SHA, geänderten Dateien, Migrationen, DB-/Deploymentstand, tatsächlich ausgeführten Teststufen, HTTP-E2E-Nachweisen, Bereinigung und offenen Punkten.
 - **Nur nachgewiesene Ergebnisse als erfolgreich melden.** Nicht ausgeführte Prüfungen und verbleibende Risiken benennen.
+
+
+### Verbindliche GitHub-Kontotrennung und PAT-Authentifizierung
+
+- KGV verwendet ausschliesslich das GitHub-Konto `KGV-Oberrothenbach`; DGS verwendet ausschliesslich `braendy97`.
+- Getrennte lokale GitHub-CLI-Profile unter `%LOCALAPPDATA%\KGV\GitHubCLI` und `%LOCALAPPDATA%\DGS\GitHubCLI`. Niemals Token, Konten oder Konfigurationen vermischen.
+- KGV verwendet ein Fine-grained Personal Access Token fuer die eigenen Repositories, Contents Read and write sowie Metadata Read-only. Weitere Rechte nur nach gesonderter Freigabe.
+- Das KGV-Token wird ausschliesslich lokal mittels Windows-DPAPI in `%LOCALAPPDATA%\KGV\GitHubCLI\KGV-Token.dpapi` gespeichert. Keine Token in Git, Chat, Protokollen, URLs oder dauerhaft gesetzten Umgebungsvariablen.
+- Vor Git-Arbeiten den zentralen Sicherheitskontext `%LOCALAPPDATA%\KGV\GitHubCLI\KgvGitAccess.ps1` laden und `Invoke-KgvGitContext` mit dem erwarteten Branch und vollstaendigen Ausgangscommit verwenden.
+- Konto, Repository, Fetch- und Push-Remote, lokale und effektive Commit-Identitaet, Branch, HEAD, Arbeitsbaum und Sicherheitskonfiguration vor Mutationen pruefen.
+- Der Credential-Helper `KgvGitCredential.ps1` verwendet automatisch das DPAPI-Token und ist auf das freigegebene KGV-Repository begrenzt.
+- Git-Diagnosevariablen vor Authentifizierung deaktivieren. Unbekannte Git-Umgebungsvariablen nicht ungeprueft uebernehmen. Urspruengliche Prozessumgebung nach der Arbeit wiederherstellen.
+- Keine globalen Git-Einstellungen aendern, vorhandene Hook- oder Signaturvorgaben nicht umgehen, TLS-Pruefung nicht deaktivieren.
+- Jeder erfolgreiche Entwicklungsblock mit Dateiaenderungen endet nach den erforderlichen Tests mit Commit, Push und unabhaengigem GitHub-API-Abgleich des Commit-SHA. Hierfuer `Complete-KgvDevelopmentBlock` verwenden.
+- Fehlgeschlagene Tests, offene Bereinigungen oder ungeklaerte Dateiaenderungen verhindern den erfolgreichen Arbeitsabschluss. Reine Diagnose- und Lesebloecke benoetigen keinen kuenstlichen Commit.
+- AWR und CPT verwenden `tools/Git/Invoke-KgvGitWorkflow.ps1`. CPT pusht ausschliesslich den geprueften aktuellen Arbeitsbranch und niemals pauschal main.
+- Die bisherigen Freigabegrenzen fuer main, Produktionsreleases und Produktivdatenbank bleiben uneingeschraenkt bestehen.
 
 ## 8. Pflicht für neue Chats und Startprompts
 

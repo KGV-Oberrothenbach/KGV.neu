@@ -48,10 +48,12 @@ if not defined CURRENT_BRANCH (
   for %%Z in ("%GIT_RESULT%") do if %%~zZ GTR 0 set /p CURRENT_BRANCH=<"%GIT_RESULT%"
 )
 if not defined CURRENT_BRANCH (echo FEHLER: Branch konnte nicht ermittelt werden.& goto FAILURE_END)
-"%GIT%" -C "%REPO%" rev-parse --short=12 HEAD > "%GIT_RESULT%" 2>nul
+"%GIT%" -C "%REPO%" rev-parse HEAD > "%GIT_RESULT%" 2>nul
 set "CURRENT_COMMIT="
 for %%Z in ("%GIT_RESULT%") do if %%~zZ GTR 0 set /p CURRENT_COMMIT=<"%GIT_RESULT%"
 if not defined CURRENT_COMMIT (echo FEHLER: Commit konnte nicht ermittelt werden.& goto FAILURE_END)
+set "KGV_AWR_EXPECTED_HEAD=%CURRENT_COMMIT%"
+set "CURRENT_COMMIT=%CURRENT_COMMIT:~0,12%"
 "%GIT%" -C "%REPO%" status --porcelain > "%GIT_RESULT%" 2>nul
 for %%Z in ("%GIT_RESULT%") do if %%~zZ GTR 0 set "REPO_DIRTY=1"
 if defined REPO_DIRTY (
@@ -59,6 +61,10 @@ if defined REPO_DIRTY (
   "%GIT%" -C "%REPO%" status -sb
   goto FAILURE_END
 )
+
+REM Verbindliche KGV-PAT-Pruefung vor jedem Build.
+pwsh.exe -NoLogo -NoProfile -File "%REPO%\tools\Git\Invoke-KgvGitWorkflow.ps1" -Mode AwrPreflight -ExpectedBranch "%CURRENT_BRANCH%" -ExpectedHead "%KGV_AWR_EXPECTED_HEAD%"
+if errorlevel 1 goto FAILURE_END
 
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
  "$ErrorActionPreference='Stop';$x=[xml](Get-Content '%MAUI_CSPROJ%');$g=@($x.Project.PropertyGroup | Where-Object {$_.ApplicationDisplayVersion -or $_.ApplicationVersion -or $_.AndroidTargetSdkVersion});$d=($g | ForEach-Object {if($_.ApplicationDisplayVersion){[string]$_.ApplicationDisplayVersion}} | Select-Object -First 1);$c=@($g | ForEach-Object {if($_.ApplicationVersion){[int]$_.ApplicationVersion}});$s=($g | ForEach-Object {if($_.AndroidTargetSdkVersion){[string]$_.AndroidTargetSdkVersion}} | Select-Object -First 1);if(-not $d -or $c.Count -eq 0 -or -not $s -or $d -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'){throw 'Ungueltige MAUI-Versionseinstellungen'};Write-Output ($d+'|'+(($c | Measure-Object -Maximum).Maximum)+'|'+$s)" > "%PS_RESULT%"
@@ -295,15 +301,15 @@ call :DEPLOY_WEB
 if errorlevel 1 goto BUILD_FAILED
 
 if defined WEB_ONLY goto WEB_ONLY_SUCCESS
-call :AWR_STEP "Release-Commit erstellen" "%REPO%"
-"%GIT%" -C "%REPO%" add "KGV.Maui/KGV.Maui.csproj"
-"%GIT%" -C "%REPO%" commit -m "%RELEASE_KIND% %TARGET_VERSION% MAUI/Web" || goto BUILD_FAILED
-call :AWR_STEP "Release-Commit pushen" "origin/%CURRENT_BRANCH%"
-"%GIT%" -C "%REPO%" push origin "%CURRENT_BRANCH%" || goto BUILD_FAILED
+call :AWR_STEP "Gepruefter Git-Abschluss mit KGV-PAT" "%REPO%"
+pwsh.exe -NoLogo -NoProfile -File "%REPO%\tools\Git\Invoke-KgvGitWorkflow.ps1" -Mode AwrFinalize -ExpectedBranch "%CURRENT_BRANCH%" -ExpectedHead "%KGV_AWR_EXPECTED_HEAD%" -Message "%RELEASE_KIND% %TARGET_VERSION% MAUI/Web"
+if errorlevel 1 goto GIT_FINALIZE_FAILED
 echo RELEASE FERTIG: %TARGET_VERSION%
 goto RELEASE_END
 
 :WEB_ONLY_SUCCESS
+pwsh.exe -NoLogo -NoProfile -File "%REPO%\tools\Git\Invoke-KgvGitWorkflow.ps1" -Mode AwrVerify -ExpectedBranch "%CURRENT_BRANCH%" -ExpectedHead "%KGV_AWR_EXPECTED_HEAD%"
+if errorlevel 1 goto GIT_FINALIZE_FAILED
 echo WEB-ONLY-TEST FERTIG: %WEB_DISPLAY_VERSION%
 echo MAUI-Version unveraendert: %CUR_MAUI_DISPLAY%
 goto RELEASE_END
@@ -327,6 +333,12 @@ exit /b 0
 :CANCEL_RELEASE
 echo Release abgebrochen. Die Versionsdatei wurde nicht geaendert.
 goto RELEASE_END
+
+:GIT_FINALIZE_FAILED
+echo FEHLER: Git-Abschluss nicht vollstaendig bestaetigt.
+echo Lokalen Stand und GitHub kontrollieren.
+echo Bereits erfolgte Commits oder Deployments nicht automatisch zuruecksetzen.
+goto FAILURE_END
 
 :BUILD_FAILED
 set "BUILD_FAILED_CAPTURED_ERRORLEVEL=%ERRORLEVEL%"
@@ -394,4 +406,3 @@ if exist "%SUCCESS_SOUND%" (
 )
 
 exit /b 0
-
