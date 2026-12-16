@@ -1,12 +1,23 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 
+REM Scope isolation is local to this batch; do not change user or system settings.
+REM KGV PAT helper creates its own authenticated Git context and still validates it.
+for /f "tokens=1 delims==" %%V in ('set GIT_ 2^>nul') do set "%%V="
+for /f "tokens=1 delims==" %%V in ('set GH_ 2^>nul') do set "%%V="
+for /f "tokens=1 delims==" %%V in ('set GITHUB_ 2^>nul') do set "%%V="
+for /f "tokens=1 delims==" %%V in ('set GCM_ 2^>nul') do set "%%V="
+for /f "tokens=1 delims==" %%V in ('set DGS_ 2^>nul') do set "%%V="
+set "REPO_DIRTY="
+set "KGV_AWR_PREFLIGHT_ONLY="
+if /I "%~1"=="--git-preflight-only" set "KGV_AWR_PREFLIGHT_ONLY=1"
+
 set "SUCCESS_SOUND=C:\Users\Andreas\Music\phantom_oper_benachrichtigung.wav"
 
 call :MAIN
 set "FINAL_EXIT_CODE=%ERRORLEVEL%"
 
-call :PLAY_SOUND
+if not defined KGV_AWR_PREFLIGHT_ONLY call :PLAY_SOUND
 
 exit /b %FINAL_EXIT_CODE%
 
@@ -35,27 +46,27 @@ if not defined GIT (echo FEHLER: git.exe wurde nicht gefunden.& exit /b 1)
 where npm >nul 2>&1 || (echo FEHLER: npm wurde nicht gefunden.& exit /b 1)
 cd /d "%REPO%" || exit /b 1
 
-set "GIT_RESULT=%TEMP%\kgv-awr-git-%RANDOM%-%RANDOM%.txt"
+set "KGV_AWR_GIT_RESULT=%TEMP%\kgv-awr-git-%RANDOM%-%RANDOM%.txt"
 set "PS_RESULT=%TEMP%\kgv-awr-ps-%RANDOM%-%RANDOM%.txt"
 call :DELETE_TEMP
 
 REM Use files for external command results: no PowerShell inside for /f.
-"%GIT%" -C "%REPO%" branch --show-current > "%GIT_RESULT%" 2>nul
+"%GIT%" -C "%REPO%" branch --show-current > "%KGV_AWR_GIT_RESULT%" 2>nul
 set "CURRENT_BRANCH="
-for %%Z in ("%GIT_RESULT%") do if %%~zZ GTR 0 set /p CURRENT_BRANCH=<"%GIT_RESULT%"
+for %%Z in ("%KGV_AWR_GIT_RESULT%") do if %%~zZ GTR 0 set /p CURRENT_BRANCH=<"%KGV_AWR_GIT_RESULT%"
 if not defined CURRENT_BRANCH (
-  "%GIT%" -C "%REPO%" rev-parse --abbrev-ref HEAD > "%GIT_RESULT%" 2>nul
-  for %%Z in ("%GIT_RESULT%") do if %%~zZ GTR 0 set /p CURRENT_BRANCH=<"%GIT_RESULT%"
+  "%GIT%" -C "%REPO%" rev-parse --abbrev-ref HEAD > "%KGV_AWR_GIT_RESULT%" 2>nul
+  for %%Z in ("%KGV_AWR_GIT_RESULT%") do if %%~zZ GTR 0 set /p CURRENT_BRANCH=<"%KGV_AWR_GIT_RESULT%"
 )
 if not defined CURRENT_BRANCH (echo FEHLER: Branch konnte nicht ermittelt werden.& goto FAILURE_END)
-"%GIT%" -C "%REPO%" rev-parse HEAD > "%GIT_RESULT%" 2>nul
+"%GIT%" -C "%REPO%" rev-parse HEAD > "%KGV_AWR_GIT_RESULT%" 2>nul
 set "CURRENT_COMMIT="
-for %%Z in ("%GIT_RESULT%") do if %%~zZ GTR 0 set /p CURRENT_COMMIT=<"%GIT_RESULT%"
+for %%Z in ("%KGV_AWR_GIT_RESULT%") do if %%~zZ GTR 0 set /p CURRENT_COMMIT=<"%KGV_AWR_GIT_RESULT%"
 if not defined CURRENT_COMMIT (echo FEHLER: Commit konnte nicht ermittelt werden.& goto FAILURE_END)
 set "KGV_AWR_EXPECTED_HEAD=%CURRENT_COMMIT%"
 set "CURRENT_COMMIT=%CURRENT_COMMIT:~0,12%"
-"%GIT%" -C "%REPO%" status --porcelain > "%GIT_RESULT%" 2>nul
-for %%Z in ("%GIT_RESULT%") do if %%~zZ GTR 0 set "REPO_DIRTY=1"
+"%GIT%" -C "%REPO%" status --porcelain > "%KGV_AWR_GIT_RESULT%" 2>nul
+for %%Z in ("%KGV_AWR_GIT_RESULT%") do if %%~zZ GTR 0 set "REPO_DIRTY=1"
 if defined REPO_DIRTY (
   echo FEHLER: Das Repo ist nicht sauber.
   "%GIT%" -C "%REPO%" status -sb
@@ -65,6 +76,10 @@ if defined REPO_DIRTY (
 REM Verbindliche KGV-PAT-Pruefung vor jedem Build.
 pwsh.exe -NoLogo -NoProfile -File "%REPO%\tools\Git\Invoke-KgvGitWorkflow.ps1" -Mode AwrPreflight -ExpectedBranch "%CURRENT_BRANCH%" -ExpectedHead "%KGV_AWR_EXPECTED_HEAD%"
 if errorlevel 1 goto FAILURE_END
+if defined KGV_AWR_PREFLIGHT_ONLY (
+  echo KGV_AWR_PREFLIGHT_ONLY_PASS
+  goto RELEASE_END
+)
 
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
  "$ErrorActionPreference='Stop';$x=[xml](Get-Content '%MAUI_CSPROJ%');$g=@($x.Project.PropertyGroup | Where-Object {$_.ApplicationDisplayVersion -or $_.ApplicationVersion -or $_.AndroidTargetSdkVersion});$d=($g | ForEach-Object {if($_.ApplicationDisplayVersion){[string]$_.ApplicationDisplayVersion}} | Select-Object -First 1);$c=@($g | ForEach-Object {if($_.ApplicationVersion){[int]$_.ApplicationVersion}});$s=($g | ForEach-Object {if($_.AndroidTargetSdkVersion){[string]$_.AndroidTargetSdkVersion}} | Select-Object -First 1);if(-not $d -or $c.Count -eq 0 -or -not $s -or $d -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'){throw 'Ungueltige MAUI-Versionseinstellungen'};Write-Output ($d+'|'+(($c | Measure-Object -Maximum).Maximum)+'|'+$s)" > "%PS_RESULT%"
@@ -360,7 +375,7 @@ call :DELETE_TEMP
 set "STOREPASS=" & exit /b 0
 
 :DELETE_TEMP
-if defined GIT_RESULT del /q "%GIT_RESULT%" >nul 2>&1
+if defined KGV_AWR_GIT_RESULT del /q "%KGV_AWR_GIT_RESULT%" >nul 2>&1
 if defined PS_RESULT del /q "%PS_RESULT%" >nul 2>&1
 exit /b 0
 
