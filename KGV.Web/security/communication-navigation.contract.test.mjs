@@ -27,6 +27,14 @@ test('Both MAUI shells use same scoped route set; read does not grant writes',()
   const page=read('KGV.Maui/Pages/KommunikationPage.cs');assert.match(page,/HasCommunicationArea\(FixedArea\)/);assert.match(page,/CanManageCommunicationWorkflows/);assert.match(page,/FachrechteV2.DruckVerwalten/);
   assert.match(read('KGV.Maui/App.xaml.cs'),/HasSameCommunicationAreas/);
 });
+test('native MAUI flyout exposes every authorized communication route directly',()=>{
+  const map=read('KGV.Maui/CommunicationNavigation.cs');
+  assert.match(map,/var group = new FlyoutItem\s*\{[^}]*FlyoutDisplayOptions\s*=\s*FlyoutDisplayOptions\.AsMultipleItems\s*\}/);
+  assert.match(map,/foreach \(var entry in allowed\)/);
+  assert.match(map,/group\.Items\.Add\(new ShellContent \{ Title = entry\.Title, Route = entry\.Route,/);
+  assert.match(map,/\("Vorstand", CommunicationAreaRoutes\.Board, CommunicationArea\.Board\)/);
+  assert.match(map,/\("Druckausgabe", CommunicationAreaRoutes\.Print, CommunicationArea\.Print\)/);
+});
 test('server gates preserve board object scope and require explicit decision right',()=>{
   const sql=read('supabase/migrations/20261203150309_granular_communication_navigation.sql');
   assert.match(sql,/fr212_actor_session_valid/);assert.match(sql,/darf_mitgliedsaufnahme_lesen\(v.bearbeitung_id\)/);assert.match(sql,/if public.kann_mitgliedsaufnahme_entscheiden\(\) is not true then/);assert.match(sql,/GRANT EXECUTE ON FUNCTION public.fr209_my_communication_areas\(\),public.fr209_list_board_reviews\(bigint\) TO authenticated/);assert.doesNotMatch(sql,/GRANT\s+(SELECT|ALL)\s+ON\s+TABLE/i);

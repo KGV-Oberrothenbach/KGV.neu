@@ -24,7 +24,13 @@ internal static class CommunicationNavigation
     {
         var allowed = Entries.Where(entry => context?.HasCommunicationArea(entry.Area) == true).ToArray();
         if (allowed.Length == 0) return null;
-        var group = new FlyoutItem { Title = "Vorgänge" };
+        // Expose each authorized route directly in the native flyout, rather than only
+        // the first child of the group. The custom admin flyout keeps its own grouping.
+        var group = new FlyoutItem
+        {
+            Title = "Vorgänge",
+            FlyoutDisplayOptions = FlyoutDisplayOptions.AsMultipleItems
+        };
         foreach (var entry in allowed)
         {
             Func<Page> create = () => entry.Area == CommunicationArea.Board
