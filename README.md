@@ -59,3 +59,9 @@ Ein Merge nach `main` ist nur zulässig, wenn keine unerwarteten Migrationen auf
 - `DEV_LOG.md` – laufendes Entwicklungslog
 - `Documentation/RELEASE_NOTES_HISTORY.md` – historisierte Release-Texte
 - `_Archiv/README.md` – Einordnung der archivierten Root-Bereiche
+
+## Android-Testveröffentlichungen
+
+Der lokale AWR-Releaseprozess kann nach erfolgreichem Android-Build einen signierten AAB in den internen Google-Play-Testkanal übertragen. Der Upload benötigt eine ausdrückliche Freigabe, prüft die Versionsnummer und Dateiprüfsumme und berücksichtigt native Debug-Symbole sowie eine vorhandene Mapping-Datei. Ein bereits identischer interner Build wird nicht erneut hochgeladen. Die produktive Veröffentlichung bleibt ein separater manueller Vorgang.
+
+Die Google-Play-Zugangsdaten sind ausschließlich lokal und verschlüsselt zu verwalten; sie gehören weder in Git noch in den gemeinsamen Quellcode-Arbeitsstand. Die Fotoarchivierung bleibt davon getrennt.
