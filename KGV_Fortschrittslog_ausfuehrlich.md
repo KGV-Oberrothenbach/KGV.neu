@@ -1132,3 +1132,11 @@ Für die tägliche Arbeit reicht diese Fassung in der Regel aus, weil sie die fo
 - Migrationsprüfung in Zeitstempelreihenfolge: G6a-Fundament, G6b2-Parteien-/Statusänderungen und G7-Vorschau. Der G6a-Policy fehlte die idempotente Vorabentfernung; ergänzt. G6b2-Umbenennung war nicht wiederholbar; abgesicherte Existenzprüfung und `CREATE OR REPLACE` ergänzt. Contracttests decken diese Bedingungen ab. Keine Migration lokal oder remote ausgeführt.
 - Test/Bau: .NET **412/418** mit den sechs bekannten G8-Baselinefehlern; Web-Build erfolgreich; globales Web-Lint **7 Fehler / 10 Warnungen**; MAUI-Build erfolgreich, 0 Fehler, bestehende ImageSharp-NU1902/NU1903-Warnungen.
 - Supabase: keine lokale testfähige Instanz verfügbar. SQL-/RPC-Verträge statisch und durch Contracttests geprüft; frische Test-DB-Migration plus RPC-/Storage-E2E bleiben offen. Keine Produktionsdatenbank verwendet.
+
+
+## 2026-12-18 - AUT04-F/G: Vorgangsrechte
+
+- Web-Snapshot: fehlende Array-Elemente werden vollstaendig abgelehnt; der neue Test reproduzierte den Fehler vor dem Fix.
+- Alle 128 Teilmengen der sieben Vorgangsbereiche, Reihenfolge und Einzelentzug getestet; Core zusaetzlich fuer alle drei Rollen und altes Berechtigungsbit ohne Schreibrecht.
+- Isolierter Kandidat und lokaler Nachtest: Web 7/7, .NET 12/12 gezielte Tests, keine HTTP-/UI-E2E-Abnahme.
+- Vollstaendige GitHub-CI erst fuer den neuen Commit auswerten. Keine DB-Aenderung, kein Deployment, keine Versionsaenderung, kein Release.

@@ -12476,3 +12476,11 @@ Note: PdfSharpCore bietet eingeschränkte AcroForm-Unterstützung; die Implement
 - G11c bestätigte alle sieben ursprünglichen historischen Vertragsblocker als behoben. Der finale Stand lautet: .NET **422/428** mit sechs bekannten Altschulden, isolierte PostgreSQL-/Edge-/PDF-Prüfung **82/82**, Web-Build und gezielter G11-Lint erfolgreich sowie MAUI-Android-Build mit 0 Fehlern und 25 bekannten ImageSharp-Warnungen.
 - Die weiterhin offenen Punkte sind ausschließlich nachgelagerte manuelle Abnahmen: echte Supabase-/Storage-End-to-End-Ausführung und Android-Laufzeittest. Es wurde keine Produktionsdatenbank verwendet.
 - G11d führt den Entwicklungslog, den Dokumentationsindex und den Fachvergleich gegen den aktuellen `origin/main` zusammen. Der Fachvergleich dokumentiert die G11b1–G11b3-Härtungen, die korrigierte Parteienzeitachse, Bit-24-Dokumentgrenzen, den reparierten PDF-Stempel und den idempotenten Upload-/Registrierungs-/Stempelpfad mit Vorrang vor älteren G10-Aussagen.
+
+
+## 2026-12-18 - AUT04-F/G: Vorgangsrechte
+
+- Web-Snapshot: fehlende Array-Elemente werden vollstaendig abgelehnt; der neue Test reproduzierte den Fehler vor dem Fix.
+- Alle 128 Teilmengen der sieben Vorgangsbereiche, Reihenfolge und Einzelentzug getestet; Core zusaetzlich fuer alle drei Rollen und altes Berechtigungsbit ohne Schreibrecht.
+- Isolierter Kandidat und lokaler Nachtest: Web 7/7, .NET 12/12 gezielte Tests, keine HTTP-/UI-E2E-Abnahme.
+- Vollstaendige GitHub-CI erst fuer den neuen Commit auswerten. Keine DB-Aenderung, kein Deployment, keine Versionsaenderung, kein Release.

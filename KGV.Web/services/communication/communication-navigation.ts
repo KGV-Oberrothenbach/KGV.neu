@@ -9,7 +9,8 @@ type MenuKey = (typeof menuKeys)[CommunicationArea];
 const orderedAreas = Object.keys(menuKeys) as CommunicationArea[];
 
 export function parseCommunicationAreas(raw: unknown): CommunicationArea[] {
-  if (!Array.isArray(raw) || raw.some(area => typeof area !== "string" || !orderedAreas.includes(area as CommunicationArea))
+  // Array.from visits sparse positions as undefined instead of skipping them.
+  if (!Array.isArray(raw) || Array.from(raw).some(area => typeof area !== "string" || !orderedAreas.includes(area as CommunicationArea))
       || new Set(raw).size !== raw.length) throw new Error("Ungültige Vorgangsberechtigungen.");
   return orderedAreas.filter(area => raw.includes(area));
 }
