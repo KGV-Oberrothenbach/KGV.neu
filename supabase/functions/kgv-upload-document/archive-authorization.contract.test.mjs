@@ -2,9 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("./index.ts", import.meta.url), "utf8");
-test("archive uses authenticated named document archive permission", () => {
+test("archive uses authenticated named document archive permission", async () => {
   assert.match(source, /supabaseAdmin\.auth\.getUser\(jwt\)/);
   assert.match(source, /ap02_has_effective_right", \{ p_fachrecht: "dokument\.archivieren" \}/);
-  assert.match(source, /archiviert_at: new Date\(\)\.toISOString\(\)/);
+  const start = source.indexOf('if (action === "archive")');
+  const end = source.indexOf('if (action === "reserve_historical_contract_number")');
+  assert.ok(start >= 0 && end > start);
+  const archive = source.slice(start, end);
+  assert.match(archive, /\.rpc\("fr208_archive_dokument_service"/);
+  assert.match(archive, /p_actor: auth\.userId/);
+  assert.match(archive, /p_session_id: sessionId/);
+  assert.doesNotMatch(archive, /\.from\("dokument"\)\s*\.update/);
   assert.doesNotMatch(source, /has_effective_permission", \{ p_permission: 2147483648 \}/);
+  const sql = await readFile(new URL("../../migrations/20261124173955_fr2_08_document_security_cutover.sql", import.meta.url), "utf8");
+  assert.match(sql, /SET archiviert_at=clock_timestamp\(\),archiviert_by=p_actor/);
+  assert.match(sql, /WHERE id=v_d\.id;\s*RETURN v_d\.id;/);
 });

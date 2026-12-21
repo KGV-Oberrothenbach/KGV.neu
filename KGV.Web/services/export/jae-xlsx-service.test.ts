@@ -18,3 +18,14 @@ test("JAE exports four server-side main/sub-meter rows without formulas", async 
   const workbook = await createJaeWorkbook({ year:2026,parcelAreas:new Map(),segments:[] },template.buffer.slice(template.byteOffset,template.byteOffset+template.byteLength),rows);
   const sheet=workbook.getWorksheet("Haupt-Unterzähler")!; assert.equal(sheet.rowCount,5); assert.equal(sheet.getCell("F3").value,-5); assert.equal(sheet.getCell("I3").value,"Ja"); assert.equal(sheet.getCell("F4").value,0); assert.equal(sheet.getCell("H5").value,"Nein"); assert.equal(sheet.getCell("I5").value,null); assert.equal(sheet.getCell("J5").value,"Ablesung fehlt"); assert.equal(sheet.getCell("F2").formula,undefined);
 });
+
+test("JAE document workbook serializes and reopens without streaming dependencies", async () => {
+  const template = await readFile(new URL("../../public/templates/exports/JAE_Vorlage.xlsx", import.meta.url));
+  const workbook = await createJaeWorkbook({ year: 2026, parcelAreas: new Map(), segments: [] }, template.buffer.slice(template.byteOffset, template.byteOffset + template.byteLength));
+  const bytes = await workbook.xlsx.writeBuffer();
+  const reopened = new (workbook.constructor as { new (): typeof workbook })();
+  await reopened.xlsx.load(bytes);
+  assert.equal(reopened.getWorksheet("Tabelle1")?.getCell("B2").value, "Ablesedaten 2026");
+  assert.ok(reopened.getWorksheet("JAE erweitert"));
+  assert.ok(reopened.getWorksheet("Haupt-Unterzähler"));
+});

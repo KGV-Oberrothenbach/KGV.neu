@@ -70,6 +70,9 @@ public sealed class HistoricalContractRegistrationPage : ContentPage
     private readonly List<HistoricalContractLookupMember> _members = [];
     private readonly List<HistorischePachtbeziehung> _leases = [];
     private readonly Dictionary<long, CheckBox> _leaseChecks = [];
+    private readonly List<HistoricalContractLegacyOccupancy> _legacyOccupancies = [];
+    private readonly Dictionary<long, CheckBox> _legacyChecks = [];
+    private int _leaseLoadRevision;
     private readonly Dictionary<long, Switch> _removedPartyMembershipEnds = [];
     private readonly List<HistoricalContractHistoryEntry> _contractHistory = [];
     private long? _resultDocumentId;
@@ -86,11 +89,12 @@ public sealed class HistoricalContractRegistrationPage : ContentPage
         var choose = new Button { Text = "Datei auswählen" }; choose.Clicked += async (_, _) => await SelectFileAsync();
         _openResult.Clicked += async (_, _) => await OpenResultAsync();
         _submit.Clicked += async (_, _) => await SubmitAsync();
-        _newContract.Clicked += (_, _) => {
+        _newContract.Clicked += async (_, _) => {
             if (_busy || _pending?.Completed != true) return;
             File.Delete(PendingPath); _pending = null; _operationId = Guid.NewGuid(); _content = null; _file.Text = "3. Keine Datei ausgewählt.";
             _resultDocumentId = null; _openResult.IsVisible = false; _newContract.IsVisible = false;
             _submit.IsEnabled = true; _submit.Text = "7. Altvertrag übernehmen"; _status.Text = "Neuer Altvertrag.";
+            await LoadLeasesAsync();
         };
         Content = new ScrollView { Content = new VerticalStackLayout { Padding = 20, Spacing = 12, Children =
         {
@@ -119,19 +123,31 @@ public sealed class HistoricalContractRegistrationPage : ContentPage
 
     private async Task LoadLeasesAsync()
     {
+        var revision = ++_leaseLoadRevision;
         _existingDocuments.Children.Clear();
-        _leaseChoices.Children.Clear(); _leaseChecks.Clear(); _leases.Clear();
+        _history.Children.Clear(); _contractHistory.Clear(); _removedPartyChoices.Children.Clear(); _removedPartyMembershipEnds.Clear();
+        _leaseChoices.Children.Clear(); _leaseChecks.Clear(); _leases.Clear(); _legacyChecks.Clear(); _legacyOccupancies.Clear();
         if (_primary.SelectedIndex < 0) return;
         var member = _members[_primary.SelectedIndex];
         try
         {
-            _leases.AddRange(await _supabase.GetHistoricalContractLeaseRelationshipsAsync(member.Id));
+            var leases = await _supabase.GetHistoricalContractLeaseRelationshipsAsync(member.Id);
+            var occupancies = await _supabase.GetHistoricalContractLegacyOccupanciesAsync(member.Id);
+            var documents = await _supabase.GetHistoricalContractDocumentsAsync(member.Id);
+            if (revision != _leaseLoadRevision) return;
+            _leases.AddRange(leases);
             foreach (var lease in _leases)
             {
                 var check = new CheckBox(); check.CheckedChanged += async (_, _) => await RefreshHistoryAsync(); _leaseChecks[lease.PachtverhaeltnisId] = check;
                 _leaseChoices.Children.Add(new HorizontalStackLayout { Children = { check, new Label { Text = $"Garten {lease.Parzellennummer} · {lease.Anlage} · {lease.Rolle}" } } });
             }
-            foreach (var document in await _supabase.GetHistoricalContractDocumentsAsync(member.Id))
+            _legacyOccupancies.AddRange(occupancies);
+            foreach (var occupancy in _legacyOccupancies)
+            {
+                var check = new CheckBox(); _legacyChecks[occupancy.BelegungId] = check;
+                _leaseChoices.Children.Add(new HorizontalStackLayout { Children = { check, new Label { Text = $"Garten {occupancy.GartenNr} – {occupancy.Anlage}: bestehende Belegung {occupancy.GueltigAb:dd.MM.yyyy} bis {occupancy.GueltigBis?.ToString("dd.MM.yyyy") ?? "offen"} (Vertragsbezug erst beim Übernehmen)" } } });
+            }
+            foreach (var document in documents)
             {
                 var open = new Button { Text = $"{document.Title ?? "Historischer Vertrag"} · {document.Date:dd.MM.yyyy} · Vertrags-Nr. {document.Number?.ToString() ?? "–"}" };
                 open.Clicked += async (_, _) => await OpenDocumentAsync(document.DocumentId);
@@ -139,7 +155,7 @@ public sealed class HistoricalContractRegistrationPage : ContentPage
             }
             _memberSince.Date = member.MitgliedSeit ?? DateTime.Today;
         }
-        catch (Exception ex) { _status.Text = $"Pachtbeziehungen konnten nicht geladen werden: {ex.Message}"; }
+        catch (Exception ex) { if (revision == _leaseLoadRevision) _status.Text = $"Pachtbeziehungen konnten nicht geladen werden: {ex.Message}"; }
     }
 
     private async Task RefreshHistoryAsync()
@@ -176,7 +192,8 @@ public sealed class HistoricalContractRegistrationPage : ContentPage
     {
         if (_busy || _pending?.Completed == true) return;
         if (_pending is null && (_primary.SelectedIndex < 0 || _content is not { Length: > 0 })) { _status.Text = "Bitte Hauptpächter, mindestens eine Parzelle und eine Datei wählen."; return; }
-        var relations = _leaseChecks.Where(x => x.Value.IsChecked).Select(x => x.Key).ToList(); if (_pending is null && relations.Count == 0) { _status.Text = "Bitte mindestens eine Pachtbeziehung auswählen."; return; }
+        var legacy = _legacyChecks.Where(x => x.Value.IsChecked).Select(x => x.Key).ToList();
+        var relations = _leaseChecks.Where(x => x.Value.IsChecked).Select(x => x.Key).ToList(); if (_pending is null && relations.Count + legacy.Count == 0) { _status.Text = "Bitte mindestens eine Pachtbeziehung auswählen."; return; }
         _busy = true; _submit.IsEnabled = false;
         try
         {
@@ -187,10 +204,12 @@ public sealed class HistoricalContractRegistrationPage : ContentPage
                 var code = _kind.SelectedIndex == 0 ? HistoricalContractDocumentTypes.MembershipAndLeaseInitialContract : HistoricalContractDocumentTypes.LeaseFollowUpContract;
                 var partyIds = second == null ? new List<long> { primary.Id } : new List<long> { primary.Id, second.Id };
                 var contractDate = _date.Date ?? DateTime.Today;
+                if (_legacyOccupancies.Where(x => legacy.Contains(x.BelegungId)).Any(x => contractDate.Date < x.GueltigAb.Date || (x.GueltigBis.HasValue && contractDate.Date > x.GueltigBis.Value.Date)))
+                { _status.Text = "Vertragsdatum liegt außerhalb der ausgewählten bestehenden Belegung."; return; }
                 var ends = _removedPartyMembershipEnds.Where(item => item.Value.IsToggled).Select(item => new HistoricalMembershipEnd(item.Key, _membershipEnd.Date ?? contractDate)).ToArray();
                 var status = _activity.SelectedIndex switch { 1 => new[] { new HistoricalActivityStatusChange(primary.Id, true) }, 2 => new[] { new HistoricalActivityStatusChange(primary.Id, false) }, _ => [] };
                 var previousEnds = relations.ToDictionary(id => id, id => _contractHistory.FirstOrDefault(item => item.PachtverhaeltnisId == id && item.IstVorgaenger)?.VorgeschlagenesVorgaengerende is DateOnly end ? end.ToDateTime(TimeOnly.MinValue) : contractDate.AddDays(-1));
-                var request = new HistoricalContractRegistrationRequest(0, code, contractDate, _signed.IsToggled, relations, previousEnds, _correctSince.IsToggled ? primary.Id : null, _correctSince.IsToggled ? _memberSince.Date ?? contractDate : null, partyIds, ends, status, operationId);
+                var request = new HistoricalContractRegistrationRequest(0, code, contractDate, _signed.IsToggled, relations, previousEnds, _correctSince.IsToggled ? primary.Id : null, _correctSince.IsToggled ? _memberSince.Date ?? contractDate : null, partyIds, ends, status, operationId, legacy);
                 _pending = new PendingContract(new DokumentUploadRequest { HistoricalOperationId = operationId, HistoricalContractType = code, MitgliedId = primary.Id, Titel = $"Historischer Vertrag – {contractDate:yyyy-MM-dd}", FileName = _fileName, MimeType = _mimeType, FileContent = _content! }, request);
             }
             // Durable snapshot before networking; this is explicitly resumed online,

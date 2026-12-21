@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useSelectedClub } from "../auth/AuthProvider";
 import { SignaturePad } from "../../components/signature/SignaturePad";
 import type { BrowserSession } from "../../lib/supabase-auth";
-import { emptyLeaseContractDraft, loadLeaseContractData, loadLeaseContractDocumentState, openLeaseContractDocument, prepareLeaseContractRequest, type LeaseContractData, type LeaseContractDocumentState, type LeaseContractDraft } from "../../services/contracts/lease-service";
+import { emptyLeaseContractDraft, loadLeaseContractData, loadLeaseContractDocumentState, openLeaseContractDocument, prepareLeaseContractRequest, validateLeaseContractDraft, type LeaseContractData, type LeaseContractDocumentState, type LeaseContractDraft } from "../../services/contracts/lease-service";
 import { generateContract } from "../../services/contracts/contract-generation-service";
 import { LeaseContractPreview } from "./LeaseContractPreview";
 import { buildLeaseContractPersistentSlots, leaseContractPositionLabel, nextOpenLeaseSignature, preparedLeaseSignatureProgress } from "../../services/contracts/lease-contract-flow-service";

@@ -3790,6 +3790,12 @@ namespace KGV.Infrastructure.Services
                 row.Rolle, row.GueltigAb, row.GueltigBis, row.UrspruenglicherPachtbeginn, row.BeendetAm)).ToList();
         }
 
+        public Task<List<HistoricalContractLegacyOccupancy>> GetHistoricalContractLegacyOccupanciesAsync(int mitgliedId)
+        {
+            if (mitgliedId <= 0) throw new ArgumentOutOfRangeException(nameof(mitgliedId));
+            return LoadHistoricalContractLookupAsync<HistoricalContractLegacyOccupancy>("get_historical_contract_legacy_occupancies", new { p_mitglied_id = mitgliedId });
+        }
+
         public Task<List<HistoricalContractDocumentLink>> GetHistoricalContractDocumentsAsync(int mitgliedId)
         {
             if (mitgliedId <= 0) throw new ArgumentOutOfRangeException(nameof(mitgliedId));
@@ -3845,9 +3851,9 @@ namespace KGV.Infrastructure.Services
 
         public async Task<List<HistoricalContractRegistrationResult>> RegisterHistoricalContractAsync(HistoricalContractRegistrationRequest request)
         {
-            if (request.OperationId is null || request.OperationId == Guid.Empty || request.DokumentId <= 0 || request.PachtverhaeltnisIds.Count == 0 || request.VertragsparteiMitgliedIds.Count == 0)
+            if (request.OperationId is null || request.OperationId == Guid.Empty || request.DokumentId <= 0 || (request.PachtverhaeltnisIds.Count == 0 && request.LegacyBelegungIds is not { Count: > 0 }) || request.VertragsparteiMitgliedIds.Count == 0)
                 throw new ArgumentException("Historischer Vertrag benötigt Dokument, Pachtbeziehung und Vertragspartei.");
-            var body = await SendHistoricalContractRpcAsync("register_historischen_pachtvertrag", new
+            var payload = new
             {
                 p_dokument_id = request.DokumentId,
                 p_operation_id = request.OperationId,
@@ -3861,7 +3867,15 @@ namespace KGV.Infrastructure.Services
                 p_vertragspartei_mitglied_ids = request.VertragsparteiMitgliedIds.ToArray(),
                 p_mitgliedschaftsenden = request.Mitgliedschaftsenden.Select(x => new { mitglied_id = x.MitgliedId, mitglied_ende = x.MitgliedEnde.ToString("yyyy-MM-dd") }).ToArray(),
                 p_aktiv_status_aenderungen = request.AktivStatusAenderungen.Select(x => new { mitglied_id = x.MitgliedId, aktiv = x.Aktiv }).ToArray()
-            });
+            };
+            string body;
+            if (request.LegacyBelegungIds is { Count: > 0 })
+            {
+                var parameters = JsonSerializer.SerializeToElement(payload).EnumerateObject().ToDictionary(x => x.Name, x => x.Value);
+                parameters["p_belegung_ids"] = JsonSerializer.SerializeToElement(request.LegacyBelegungIds);
+                body = await SendHistoricalContractRpcAsync("register_historischen_pachtvertrag_mit_belegung", parameters);
+            }
+            else body = await SendHistoricalContractRpcAsync("register_historischen_pachtvertrag", payload);
             return JsonSerializer.Deserialize<List<HistoricalContractRegistrationResult>>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }) ?? throw new InvalidOperationException("Die historische Vertragsregistrierung wurde nicht bestätigt.");
         }
 

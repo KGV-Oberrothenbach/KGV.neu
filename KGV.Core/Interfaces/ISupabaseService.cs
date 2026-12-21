@@ -171,6 +171,7 @@ namespace KGV.Core.Interfaces
         Task<List<HistorischePachtbeziehung>> GetPachtbeziehungenForMitgliedAsync(int mitgliedId);
         Task<List<HistoricalContractLookupMember>> GetHistoricalContractMembersAsync();
         Task<List<HistorischePachtbeziehung>> GetHistoricalContractLeaseRelationshipsAsync(int mitgliedId);
+        Task<List<HistoricalContractLegacyOccupancy>> GetHistoricalContractLegacyOccupanciesAsync(int mitgliedId);
         Task<List<HistoricalContractDocumentLink>> GetHistoricalContractDocumentsAsync(int mitgliedId);
         Task<LoadedDocument> LoadHistoricalContractDocumentAsync(long documentId);
         Task<List<HistoricalContractHistoryEntry>> GetHistoricalContractHistoryAsync(IReadOnlyList<long> pachtverhaeltnisIds, DateOnly vertragsdatum);

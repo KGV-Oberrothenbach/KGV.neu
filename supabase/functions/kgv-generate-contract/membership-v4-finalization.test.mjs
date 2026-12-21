@@ -4,10 +4,16 @@ import test from "node:test";
 
 const source = await readFile(new URL("./index.ts", import.meta.url), "utf8");
 
-test("membership application renderer accepts both v2 and v4 contracts", () => {
+test("membership application renderer supports v2, v4, v5 and v6 contracts with versioned fields", () => {
   assert.match(source, /membershipApplicationFieldSpecV2/);
   assert.match(source, /membershipApplicationFieldSpecV4/);
-  assert.match(source, /expectedFieldSpecVersions: \[membershipApplicationFieldSpecV2, membershipApplicationFieldSpecV4, membershipApplicationFieldSpecV5\]/);
+  assert.match(source, /const membershipApplicationFieldSpecV5 = "mitgliedsantrag-field-spec\/v5"/);
+  assert.match(source, /const membershipApplicationFieldSpecV6 = "mitgliedsantrag-field-spec\/v6"/);
+  for (const version of [2, 4, 5, 6]) {
+    assert.ok(source.includes('[membershipApplicationFieldSpecV' + version + ']: membershipApplicationRequiredFieldsV' + version));
+  }
+  assert.match(source, /const isV6 = template\.fieldSpecVersion === membershipApplicationFieldSpecV6/);
+  assert.match(source, /expectedFieldSpecVersions: \[membershipApplicationFieldSpecV2, membershipApplicationFieldSpecV4, membershipApplicationFieldSpecV5, membershipApplicationFieldSpecV6\]/);
 });
 
 test("v4 maps every persistent signature key explicitly", () => {

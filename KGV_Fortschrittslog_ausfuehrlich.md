@@ -12,6 +12,22 @@ Nicht mehr einzeln aufgeführt sind die vielen wiederholten Zwischenstände wie:
 - mehrfach gleiche Buildaufrufe
 - schrittweise Diagnose-Iterationen, wenn das Ergebnis später sauber zusammengeführt werden konnte
 
+## 2026-12-20 - KGV-PR-E1-B01 (isoliert geprüft, Integration offen)
+
+- Drei vorbereitete R02/R04-Regressionspatches zusammengeführt; historische
+  Belegungen getrennt von Pachtverhältnissen auswählbar (Web/MAUI/SQL).
+- Ausschließlich bei ausdrücklicher späterer Altvertragserfassung technische
+  FK-Verknüpfung erlaubt; keine Belegungsdatenmigration. Transaktionale
+  Schutzprüfung auch für bestehende Registrierungs-RPCs, Wiederholung
+  idempotent. Bestandsbelegungswerte bleiben unverändert.
+- Fehlende Web-Validierungsreferenz, Beschlussdatum bei Wartungsvertrags-
+  Nichtverlängerung und MAUI-Namespace im Sitzungsheader korrigiert.
+- Isolierter Kandidat auf 24dbdcd: Web 382/382, PGlite 237/237,
+  .NET 472/472, Edge 53/53; Web-Build und Android-Debug-Build PASS.
+  TypeScript-Vollprüfung: 57 vorbestehende Diagnosen (60 vorher, keine neuen).
+- Tatsächlicher Branch/Commit, CI und authentifizierte Demo-Abnahme
+  noch offen; keine Produktionsmigration, kein Release, keine AUT-Änderung.
+
 ## 2026-11-09 – P11 Demo-Bereinigung D6
 
 - Die D6-Migration castet den Hauptzähler-Prüfstatus vor `coalesce` zu

@@ -6,6 +6,19 @@ namespace KGV.Tests;
 public sealed class HistoricalContractRegistrationRulesTests
 {
     [Fact]
+    public void PendingLegacyOccupancyIdsRoundTripAndOldDraftRemainsCompatible()
+    {
+        var request = new HistoricalContractRegistrationRequest(0, HistoricalContractDocumentTypes.LeaseFollowUpContract,
+            new DateTime(2010, 1, 1), true, [], new Dictionary<long, DateTime>(), null, null, [1L], [], [], Guid.NewGuid(), [20L, 21L]);
+        var json = System.Text.Json.JsonSerializer.Serialize(request);
+        var restored = System.Text.Json.JsonSerializer.Deserialize<HistoricalContractRegistrationRequest>(json)!;
+        Assert.Equal(new long[] { 20, 21 }, restored.LegacyBelegungIds);
+        var old = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+        old.Remove(nameof(HistoricalContractRegistrationRequest.LegacyBelegungIds));
+        Assert.Null(System.Text.Json.JsonSerializer.Deserialize<HistoricalContractRegistrationRequest>(old.ToJsonString())!.LegacyBelegungIds);
+    }
+
+    [Fact]
     public void TwoHistoricalContractKinds_AreExplicitAndUseSeparateDocumentTypes()
     {
         Assert.Equal(2, Enum.GetValues<HistoricalContractKind>().Length);

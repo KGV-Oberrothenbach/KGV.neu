@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
-const guard = 'if (Number(draft.mitglied_id) !== memberId || !safe(draft.template_key) || !safe(draft.template_version)) throw new Error("Der unveränderliche Verlängerungssnapshot ist unvollständig.");';
+const guard = 'if (Number(draft.mitglied_id) !== memberId || safe(draft.template_key) !== maintenanceExtensionTemplate.templateKey || !["v1", "v3"].includes(safe(draft.template_version))) throw new Error("Der unveränderliche Verlängerungssnapshot ist unvollständig.");';
 const safe = value => typeof value === 'string' ? value.trim() : '';
 test('renewal uses the canonical immutable database snapshot field', () => {
   const start = source.indexOf('} else if (type === "wartungsvertrag_verlaengerung") {');
@@ -12,12 +12,15 @@ test('renewal uses the canonical immutable database snapshot field', () => {
   const block = source.slice(start, end);
   assert.equal(block.split(guard).length, 2);
   assert.doesNotMatch(block, /Number\(draft\.member_id\)/);
-  const verify = new Function('draft', 'memberId', 'safe', `${guard}\nreturn true;`);
+  assert.match(block, /loadPublishedPdfTemplate\(auth, maintenanceExtensionTemplate, safe\(draft\.template_version\)\)/);
+  const verify = new Function('draft', 'memberId', 'safe', 'maintenanceExtensionTemplate', `${guard}\nreturn true;`);
+  const descriptor = { templateKey: 'wartungsvertrag-verlaengerung' };
   const fixture = { mitglied_id: 990000420, template_key: 'wartungsvertrag-verlaengerung', template_version: 'v1' };
-  assert.equal(verify(fixture, 990000420, safe), true);
-  assert.equal(verify({...fixture, mitglied_id: '990000420'}, 990000420, safe), true);
-  for (const draft of [{...fixture, mitglied_id: 1}, {member_id: 990000420, template_key: fixture.template_key, template_version: 'v1'}, {...fixture, template_key: ' '}, {...fixture, template_version: null}]) {
-    assert.throws(() => verify(draft, 990000420, safe), /Verlängerungssnapshot/);
+  assert.equal(verify(fixture, 990000420, safe, descriptor), true);
+  assert.equal(verify({...fixture, mitglied_id: '990000420'}, 990000420, safe, descriptor), true);
+  assert.equal(verify({...fixture, template_version: 'v3'}, 990000420, safe, descriptor), true);
+  for (const draft of [{...fixture, mitglied_id: 1}, {member_id: 990000420, template_key: fixture.template_key, template_version: 'v1'}, {...fixture, template_key: ' '}, {...fixture, template_key: 'other'}, {...fixture, template_version: 'v2'}, {...fixture, template_version: null}]) {
+    assert.throws(() => verify(draft, 990000420, safe, descriptor), /Verlängerungssnapshot/);
   }
 });
 
