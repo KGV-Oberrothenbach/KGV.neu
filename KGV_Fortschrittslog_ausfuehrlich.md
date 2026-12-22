@@ -1,5 +1,10 @@
 # KGV_Fortschrittslog_kompakt
 
+## 2026-12-22 – R06-A: CI-Replay der Ablesungs-Eindeutigkeit
+
+- CI auf 30d6201: 5/6 erfolgreich; frische Supabase-DB kennt JEA nicht. Index-Migration verwendet nur vorhandene Enum-Labels, bei Demo mit JEA identische Semantik. Kein erneuter Demo-Migrationslauf.
+- Zwei isolierte PGlite-Regressionen (frisches Enum und Alt-Enum) PASS; Normal-/Jahresablesungen, Datum, Zähler, abgelehnte und PA/PE-Einträge geprüft. CI für Folgecommit offen.
+
 ## 2026-12-22 – KGV-PR-R06-A/B: technischer Zwischenstand
 
 - MAUI-Fotoqueue: reproduzierter Verlust der Zuordnung bei beschädigter JSON-Datei; atomare Ersetzung und Schutz unveränderter Altdatei, sichtbarer Fehler und Vorprüfung der Fotoqueue vor neuer Ablesung. Vier isolierte Queue-Regressionen PASS.
