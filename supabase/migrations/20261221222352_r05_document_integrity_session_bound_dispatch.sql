@@ -1,3 +1,4 @@
+BEGIN;
 LOCK TABLE public.versandinstanz,public.fr209_mail_reservation IN SHARE ROW EXCLUSIVE MODE;
 DO $gate$ BEGIN
  IF EXISTS(select 1 from public.versandinstanz where status='wird_versendet') OR EXISTS(select 1 from public.fr209_mail_reservation where state='reserved') THEN RAISE EXCEPTION 'R05 cutover blocked by running dispatch'; END IF;
@@ -111,3 +112,4 @@ GRANT EXECUTE ON FUNCTION public.fr209_reserve_club_mail(bigint,bigint[],uuid,te
   TO service_role;
 REVOKE ALL ON FUNCTION public.fr209_reserve_club_mail(bigint,bigint[],uuid,text)
   FROM PUBLIC, anon, authenticated, service_role;
+COMMIT;
