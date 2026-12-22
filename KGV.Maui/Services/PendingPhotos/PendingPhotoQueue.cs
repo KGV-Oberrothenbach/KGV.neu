@@ -14,9 +14,13 @@ public sealed class PendingPhotoQueue
     private readonly object _sync = new();
     private readonly string _queueFilePath;
 
-    public PendingPhotoQueue()
+    public PendingPhotoQueue() : this(Path.Combine(PendingPhotoStorage.GetPendingRootDirectory(), "pending-photo-queue.json"))
     {
-        _queueFilePath = Path.Combine(PendingPhotoStorage.GetPendingRootDirectory(), "pending-photo-queue.json");
+    }
+
+    internal PendingPhotoQueue(string queueFilePath)
+    {
+        _queueFilePath = queueFilePath;
     }
 
     public IReadOnlyList<PendingPhotoUpload> GetAll()
@@ -145,26 +149,44 @@ public sealed class PendingPhotoQueue
     {
         try
         {
-            if (!File.Exists(_queueFilePath))
-                return new List<PendingPhotoUpload>();
-
             var json = File.ReadAllText(_queueFilePath);
-            if (string.IsNullOrWhiteSpace(json))
-                return new List<PendingPhotoUpload>();
-
-            var items = JsonSerializer.Deserialize<List<PendingPhotoUpload>>(json, JsonOptions);
-            return items ?? new List<PendingPhotoUpload>();
+            return JsonSerializer.Deserialize<List<PendingPhotoUpload>>(json, JsonOptions)
+                ?? throw new IOException("Die Foto-Warteschlange enthält keine gültige Liste.");
         }
-        catch
+        catch (FileNotFoundException)
         {
             return new List<PendingPhotoUpload>();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return new List<PendingPhotoUpload>();
+        }
+        catch (Exception ex) when (ex is JsonException or UnauthorizedAccessException)
+        {
+            throw new IOException("Die Foto-Warteschlange kann nicht gelesen werden; vorhandene Daten bleiben unverändert.", ex);
         }
     }
 
     private void SaveInternal(List<PendingPhotoUpload> items)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_queueFilePath)!);
-        var json = JsonSerializer.Serialize(items, JsonOptions);
-        File.WriteAllText(_queueFilePath, json);
+        // An interruption must leave either the old or the complete new queue.
+        // Never truncate the active file before the replacement is fully written.
+        var tempPath = _queueFilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, items, JsonOptions);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(tempPath, _queueFilePath, overwrite: true);
+        }
+        finally
+        {
+            try { File.Delete(tempPath); }
+            catch (IOException) { /* only the unused temporary file may remain */ }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 }

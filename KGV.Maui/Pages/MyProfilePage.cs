@@ -441,9 +441,18 @@ public sealed class MyProfilePage : ContentPage
     {
         var vereinId = _vereinskontext.Aktuell?.VereinId;
         var ownerUserId = _state.CurrentUserId;
-        var pendingPhotoCount = vereinId.HasValue && ownerUserId.HasValue
-            ? _pendingPhotoQueue.CountOpenForOwner(vereinId.Value, ownerUserId.Value)
-            : 0;
+        int pendingPhotoCount;
+        try
+        {
+            pendingPhotoCount = vereinId.HasValue && ownerUserId.HasValue
+                ? _pendingPhotoQueue.CountOpenForOwner(vereinId.Value, ownerUserId.Value)
+                : 0;
+        }
+        catch (IOException)
+        {
+            await DisplayAlertAsync("Foto-Warteschlange", "Lokale Foto-Warteschlange nicht lesbar. Bitte zuerst die Foto-Uploads prüfen; kein Vereinswechsel durchgeführt.", "OK");
+            return;
+        }
         var pendingPhotoHint = pendingPhotoCount > 0
             ? $"\n\nEs gibt noch {pendingPhotoCount} eigene lokale Foto-Upload{(pendingPhotoCount == 1 ? string.Empty : "s")}. Sie bleiben diesem Benutzer und Verein zugeordnet, werden nach dem Wechsel aber nicht automatisch hochgeladen."
             : string.Empty;

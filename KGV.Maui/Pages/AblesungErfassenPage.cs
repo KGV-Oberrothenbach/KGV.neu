@@ -464,6 +464,16 @@ public sealed class AblesungErfassenPage : ContentPage, IQueryAttributable
         {
             var context = _activeResolution.Context;
 
+            if (hasPhoto)
+            {
+                try { _pendingPhotoService.EnsureQueueReadable(); }
+                catch (IOException)
+                {
+                    _statusLabel.Text = "Foto-Warteschlange nicht lesbar. Keine neue Ablesung gespeichert; vorhandene Fotos bleiben erhalten.";
+                    return;
+                }
+            }
+
             var savesAsSubmission = IsOwnSubmissionMode && !IsDirectApprovalMode;
             // Erst Ablesung speichern: jedes Foto muss die echte Server-ID referenzieren.
             var readingId = await _supabaseService.CaptureMeterReadingWithIdAsync(new AblesungInsertRecord

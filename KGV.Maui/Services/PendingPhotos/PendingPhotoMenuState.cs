@@ -36,16 +36,23 @@ public sealed class PendingPhotoMenuState : INotifyPropertyChanged
         }
     }
 
-    public bool HasOpenItems => OpenCount > 0;
+    public bool HasOpenItems => OpenCount != 0;
 
-    public string MenuTitle => $"↳ Foto-Upload ({OpenCount})";
+    public string MenuTitle => OpenCount < 0 ? "↳ Foto-Upload (prüfen)" : $"↳ Foto-Upload ({OpenCount})";
 
     public void Refresh()
     {
         var vereinId = _vereinskontext.Aktuell?.VereinId;
         var ownerUserId = _userContextState.CurrentUserId;
-        OpenCount = vereinId.HasValue && ownerUserId.HasValue
-            ? _queue.CountOpenForOwner(vereinId.Value, ownerUserId.Value)
-            : 0;
+        try
+        {
+            OpenCount = vereinId.HasValue && ownerUserId.HasValue
+                ? _queue.CountOpenForOwner(vereinId.Value, ownerUserId.Value)
+                : 0;
+        }
+        catch (IOException)
+        {
+            OpenCount = -1;
+        }
     }
 }

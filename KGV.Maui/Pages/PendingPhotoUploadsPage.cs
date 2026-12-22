@@ -135,6 +135,29 @@ public sealed class PendingPhotoUploadsPage : ContentPage
 
     private void RefreshList()
     {
+        try
+        {
+            RefreshListCore();
+        }
+        catch (IOException)
+        {
+            ShowQueueError();
+        }
+    }
+
+    private void ShowQueueError()
+    {
+        _list.ItemsSource = null;
+        _retryAllButton.IsEnabled = false;
+        _deleteLegacyButton.IsVisible = false;
+        _emptyLabel.IsVisible = false;
+        _statusLabel.IsVisible = true;
+        _statusLabel.Text = "Foto-Warteschlange nicht lesbar. Vorhandene Daten bleiben erhalten; bitte Support kontaktieren.";
+        _menuState.Refresh();
+    }
+
+    private void RefreshListCore()
+    {
         var vereinId = _vereinskontext.Aktuell?.VereinId;
         var ownerUserId = _userContextState.CurrentUserId;
         var items = vereinId.HasValue && ownerUserId.HasValue
@@ -223,6 +246,10 @@ public sealed class PendingPhotoUploadsPage : ContentPage
                 : "Das Foto gehört nicht zum aktuellen Benutzer oder ist nicht mehr vorhanden.";
             RefreshList();
         }
+        catch (IOException)
+        {
+            ShowQueueError();
+        }
         finally
         {
             _syncService.ReleaseDeletionReservation(item.Id);
@@ -254,6 +281,10 @@ public sealed class PendingPhotoUploadsPage : ContentPage
             _statusLabel.IsVisible = true;
             _statusLabel.Text = $"{removed} Alt-Einträge wurden endgültig gelöscht.";
             RefreshList();
+        }
+        catch (IOException)
+        {
+            ShowQueueError();
         }
         finally
         {

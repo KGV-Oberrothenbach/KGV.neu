@@ -1,5 +1,13 @@
 # KGV Entwicklungslog
 
+## 2026-12-22 – KGV-PR-R06-A/B: technischer Zwischenstand
+
+- MAUI-Fotoqueue: reproduzierter Verlust der Zuordnung bei beschädigter JSON-Datei; atomare Ersetzung und Schutz unveränderter Altdatei, sichtbarer Fehler und Vorprüfung der Fotoqueue vor neuer Ablesung. Vier isolierte Queue-Regressionen PASS.
+- R06-A: Demo-Migration 20261222212455 verhindert doppelte nicht abgelehnte Ablesungen desselben Zählers/Datums/Workflowtyps, einschließlich JEA-Aliase. PA/PE unverändert. 204 vorhandene Ablesungen unverändert, fünf synthetische SQL-Regressionen PASS; temporäre Fixtures zurückgerollt.
+- Demo: 78 Verbrauchssegmente abgeglichen (58 berechenbar, 20 korrekt unvollständig), fünf Wechsel-/Rundungs-/Negativfälle PASS. 4.080 Stundenkonten gegen Sollrechnung ohne Abweichung, fünf synthetische Pflichtstunden-/Gutschriftfälle PASS.
+- AUT07 00000010: 480/480 .NET PASS; 00000011: Android Debug PASS. Beide isoliert auf Archivbasis 24dbdcd plus verifiziertem .NET-Kandidatenpatch FC32EF1F2AC3740A2E99AA9AB2283397A2E700B0B22180F432062936178CF5E9; R05-.NET-Quellen plus R06-Queue-Quellen stimmen nach Zeilenenden-Normalisierung überein. Kein Release.
+- Offen: authentifizierte Positiv-/Negativ- und Persistenztests, Hauptzähler, Einsätze, echter Foto-Upload mit Unterbrechung/Wiederaufnahme, CI für den integrierten Commit. Keine produktive Änderung, keine Belegungsänderung. R06 nicht abgeschlossen.
+
 ---
 
 ## 2026-12-20 - KGV-PR-E1-B01 (isoliert geprüft, Integration offen)

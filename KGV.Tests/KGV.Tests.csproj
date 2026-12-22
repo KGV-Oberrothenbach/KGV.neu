@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\KGV.Maui\Models\PendingPhotoUpload.cs" Link="PhotoQueue/PendingPhotoUpload.cs" />
+    <Compile Include="..\KGV.Maui\Services\PendingPhotos\PendingPhotoQueue.cs" Link="PhotoQueue/PendingPhotoQueue.cs" />
     <ProjectReference Include="..\KGV.Core\KGV.Core.csproj" />
     <ProjectReference Include="..\KGV.Infrastructure\KGV.Infrastructure.csproj" />
   </ItemGroup>

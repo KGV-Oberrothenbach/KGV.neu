@@ -17,6 +17,8 @@ public sealed class PendingPhotoService
         _userContextState = userContextState;
     }
 
+    public void EnsureQueueReadable() => _queue.GetAll();
+
     public PendingPhotoUpload SaveAndEnqueue(
         byte[] content,
         string operationType,
@@ -36,6 +38,7 @@ public sealed class PendingPhotoService
         var ownerUserId = _userContextState.CurrentUserId
             ?? throw new InvalidOperationException("Foto kann ohne angemeldeten Benutzer nicht vorgemerkt werden.");
 
+        EnsureQueueReadable();
         var id = Guid.NewGuid();
         var fileName = PendingPhotoFileNameFactory.Create(operationType, parzelle, medium, now);
         var filePath = PendingPhotoStorage.GetPendingFilePath($"{id:N}_{fileName}");
