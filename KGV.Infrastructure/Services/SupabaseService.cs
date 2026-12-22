@@ -3055,12 +3055,30 @@ namespace KGV.Infrastructure.Services
             var path = VereinsdokumentFassungHelper.CreateStoragePath(request.DokumenttypCode, request.Fassung, request.Dateiname);
             var hash = VereinsdokumentFassungHelper.ComputeSha256(request.PdfInhalt);
             var token = await _authService.GetAccessTokenAsync(); if (string.IsNullOrWhiteSpace(token)) throw new InvalidOperationException("AUTH_REQUIRED");
-            var uploadUri = new Uri(_supabaseUrl.TrimEnd('/') + "/storage/v1/object/vereinsregelwerke/" + path);
+            var encodedPath = string.Join("/", path.Split('/').Select(Uri.EscapeDataString));
+            var uploadUri = new Uri(_supabaseUrl.TrimEnd('/') + "/storage/v1/object/vereinsregelwerke/" + encodedPath);
             using var upload = new HttpRequestMessage(HttpMethod.Post, uploadUri) { Content = new ByteArrayContent(request.PdfInhalt) };
             upload.Content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf"); upload.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token); upload.Headers.Add("apikey", _publishableKey); upload.Headers.Add("x-upsert", "false");
-            using var uploadResponse = await _documentUploadHttpClient.SendAsync(upload); if (!uploadResponse.IsSuccessStatusCode) throw new InvalidOperationException("UPLOAD_FAILED");
-            try { await (await EnsureClientAsync()).Rpc("create_vereinsdokument_fassung", new { p_dokumenttyp_code = request.DokumenttypCode, p_fassung = request.Fassung, p_gueltig_ab = request.GueltigAb.ToString("yyyy-MM-dd"), p_storage_path = path, p_dateiname = request.Dateiname, p_sha256 = hash }); }
-            catch { using var cleanup = new HttpRequestMessage(HttpMethod.Delete, uploadUri); cleanup.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token); cleanup.Headers.Add("apikey", _publishableKey); using var cleanupResponse = await _documentUploadHttpClient.SendAsync(cleanup); if (!cleanupResponse.IsSuccessStatusCode) throw new InvalidOperationException("RPC_FAILED_CLEANUP_FAILED"); throw new InvalidOperationException("RPC_FAILED"); }
+            bool uploaded = false;
+            try
+            {
+                using var uploadResponse = await _documentUploadHttpClient.SendAsync(upload);
+                uploaded = uploadResponse.IsSuccessStatusCode;
+            }
+            catch (HttpRequestException) { /* The upload may already have reached Storage. */ }
+            catch (TaskCanceledException) { /* Verify ambiguous upload before retrying registration. */ }
+            if (!uploaded)
+            {
+                var downloadUri = new Uri(_supabaseUrl.TrimEnd('/') + "/storage/v1/object/authenticated/vereinsregelwerke/" + encodedPath);
+                using var download = new HttpRequestMessage(HttpMethod.Get, downloadUri);
+                download.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                download.Headers.Add("apikey", _publishableKey);
+                using var existing = await _documentUploadHttpClient.SendAsync(download);
+                if (!existing.IsSuccessStatusCode || !string.Equals(VereinsdokumentFassungHelper.ComputeSha256(await existing.Content.ReadAsByteArrayAsync()), hash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("UPLOAD_FAILED");
+            }
+            // Never delete an immutable object after an ambiguous RPC response.
+            await (await EnsureClientAsync()).Rpc("create_vereinsdokument_fassung", new { p_dokumenttyp_code = request.DokumenttypCode, p_fassung = request.Fassung, p_gueltig_ab = request.GueltigAb.ToString("yyyy-MM-dd"), p_storage_path = path, p_dateiname = request.Dateiname, p_sha256 = hash });
             return (await GetVereinsdokumentFassungenAsync(request.DokumenttypCode)).First(x => x.StoragePath == path);
         }
 
@@ -3806,7 +3824,7 @@ namespace KGV.Infrastructure.Services
         {
             if (documentId <= 0) throw new ArgumentOutOfRangeException(nameof(documentId));
             var document = await LoadDokumentInfoByIdAsync(documentId);
-            var bytes = await DownloadDokumentFromDriveProxyAsync(documentId, "download_historical_contract");
+            var bytes = await DownloadDokumentFromProxyAsync(documentId, "download_historical_contract");
             if (bytes is not { Length: > 0 }) throw new InvalidOperationException("Das historische Vertragsdokument konnte nicht geöffnet werden.");
             return new LoadedDocument(document, bytes);
         }
@@ -8601,22 +8619,17 @@ namespace KGV.Infrastructure.Services
             return !string.IsNullOrWhiteSpace(bucket) && !string.IsNullOrWhiteSpace(path);
         }
 
-        public async Task<byte[]?> DownloadDokumentContentAsync(DocumentInfo document)
+        public Task<byte[]?> DownloadDokumentContentAsync(DocumentInfo document)
         {
             if (document == null)
-                return null;
+                return Task.FromResult<byte[]?>(null);
 
-            if (!string.IsNullOrWhiteSpace(document.DriveFileId))
-                return await DownloadDokumentFromDriveProxyAsync(document.Id);
-
-            var url = await ResolveDokumentOpenUrlAsync(document, 600);
-            if (string.IsNullOrWhiteSpace(url))
-                return null;
-
-            return await _documentUploadHttpClient.GetByteArrayAsync(url);
+            // Both Drive and Storage documents must be authorized by persisted ID
+            // and the current caller session, never by client-supplied paths or signed URLs.
+            return DownloadDokumentFromProxyAsync(document.Id);
         }
 
-        private async Task<byte[]?> DownloadDokumentFromDriveProxyAsync(long documentId, string action = "download")
+        private async Task<byte[]?> DownloadDokumentFromProxyAsync(long documentId, string action = "download")
         {
             if (documentId <= 0 || string.IsNullOrWhiteSpace(_supabaseUrl) || string.IsNullOrWhiteSpace(_publishableKey))
                 return null;

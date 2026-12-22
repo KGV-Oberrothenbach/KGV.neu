@@ -12,6 +12,21 @@ export function predecessorEnd(successorStart: string): string {
 
 export function createClubDocumentStoragePath(documentType: string, version: string, fileName: string): string {
   if (!documentType || !version || !fileName || !/\.pdf$/i.test(fileName)) throw new Error("Dokumenttyp, Fassung und eine PDF-Datei sind erforderlich.");
-  if ([documentType, version, fileName].some((value) => /[\\/]/.test(value))) throw new Error("Dokumenttyp, Fassung und Dateiname dürfen keinen Pfadtrenner enthalten.");
+  if ([documentType, version, fileName].some((value) => /[\\/]/.test(value) || value === "." || value === ".." || !value.trim())) throw new Error("Dokumenttyp, Fassung und Dateiname dürfen keinen Pfadtrenner enthalten.");
   return `vereinsunterlagen/${documentType}/${version}/${fileName}`;
+}
+
+export async function clubDocumentSha256(content: ArrayBuffer): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", content))).map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+export async function ensureImmutableClubPdf(
+  upload: () => Promise<Response>, download: () => Promise<Response>, expectedSha256: string,
+): Promise<void> {
+  try {
+    if ((await upload()).ok) return;
+  } catch { /* An interrupted upload may already have reached Storage. */ }
+  const existing = await download();
+  if (!existing.ok || await clubDocumentSha256(await existing.arrayBuffer()) !== expectedSha256)
+    throw new Error("Die PDF konnte nicht unveränderlich gespeichert werden.");
 }

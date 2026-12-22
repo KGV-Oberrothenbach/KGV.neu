@@ -28,7 +28,7 @@ public static class VereinsdokumentFassungHelper
             throw new InvalidOperationException("Dokumenttyp, Fassung und Dateiname sind erforderlich.");
         if (!fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Es sind ausschließlich PDF-Dateien zulässig.");
-        if (new[] { documentType, version, fileName }.Any(x => x.Contains('/') || x.Contains('\\')))
+        if (new[] { documentType, version, fileName }.Any(x => x.Contains('/') || x.Contains('\\') || x is "." or ".."))
             throw new InvalidOperationException("Dokumenttyp, Fassung und Dateiname dürfen keinen Pfadtrenner enthalten.");
         return $"vereinsunterlagen/{documentType}/{version}/{fileName}";
     }

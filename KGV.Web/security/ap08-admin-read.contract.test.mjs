@@ -37,7 +37,13 @@ test('Web read navigation does not authorize mutation',()=>{
   assert.match(board,/votesReviewId === selected.bearbeitung_id && currentMemberId !== null && votes.some/);
   assert.match(board,/if \(!selected \|\| !canVote\) return;/);
   const dispatch=read('KGV.Web/features/communication/ContractDispatchPanel.tsx');
-  assert.match(dispatch,/async function prepare\(\)\{if\(!allowed\)return;/);
-  assert.match(dispatch,/async function send\(\)\{if\(!allowed\|\|!selected\)return;/);
-  assert.match(dispatch,/async function redispatch\(\)\{if\(!allowed\|\|!selected/);
+  // R05: a right from an outdated member/session/snapshot must not authorize any mutation.
+  assert.match(dispatch,/const current = isCurrent\(view\) \? view : null/);
+  assert.match(dispatch,/scope\.club === club && scope\.session === session/);
+  assert.match(dispatch,/scope\.communicationId === communicationId && scope\.requestedId === requestedId && scope\.revision === revision/);
+  assert.match(dispatch,/\[allowed, items\] = await Promise\.all\(\[canDispatchContracts\(club, session\)/);
+  assert.match(dispatch,/if \(active\) setView\(\{ \.\.\.scope, allowed,/);
+  assert.match(dispatch,/async function prepare\(\)\s*\{\s*if \(!current\?\.allowed\) return;/);
+  assert.match(dispatch,/async function send\(\)\s*\{\s*if \(!current\?\.allowed \|\| !selected \|\| !display\?\.canSend\) return;/);
+  assert.match(dispatch,/async function redispatch\(\)\s*\{\s*if \(!current\?\.allowed \|\| !selected \|\| !display\?\.canRedispatch \|\| !window\.confirm\(/);
 });

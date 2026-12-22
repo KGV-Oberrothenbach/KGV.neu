@@ -11,7 +11,11 @@ BEGIN
  FOREACH p IN ARRAY ARRAY['public.fr209_claim_kommunikationsvorgang(bigint)'::regprocedure,'public.fr209_release_kommunikationsvorgang(bigint)'::regprocedure,'public.fr209_claim_contract_dispatch(bigint)'::regprocedure] LOOP
   IF has_function_privilege('anon',p,'EXECUTE') OR NOT has_function_privilege('authenticated',p,'EXECUTE') THEN RAISE EXCEPTION 'FR209 RPC grant: %',p; END IF;
  END LOOP;
+ -- Current API: session-bound reservations only; previous overloads owner/internal only.
  FOREACH p IN ARRAY ARRAY['public.fr209_reserve_contract_mail(bigint,bigint,uuid)'::regprocedure,'public.fr209_reserve_club_mail(bigint,bigint[],uuid,text)'::regprocedure] LOOP
+  IF has_function_privilege('anon',p,'EXECUTE') OR has_function_privilege('authenticated',p,'EXECUTE') OR has_function_privilege('service_role',p,'EXECUTE') THEN RAISE EXCEPTION 'R05 legacy reserve grant: %',p; END IF;
+ END LOOP;
+ FOREACH p IN ARRAY ARRAY['public.fr209_reserve_contract_mail(bigint,bigint,uuid,uuid)'::regprocedure,'public.fr209_reserve_club_mail(bigint,bigint[],uuid,text,uuid)'::regprocedure] LOOP
   IF has_function_privilege('anon',p,'EXECUTE') OR has_function_privilege('authenticated',p,'EXECUTE') OR NOT has_function_privilege('service_role',p,'EXECUTE') THEN RAISE EXCEPTION 'FR209 reserve grant: %',p; END IF;
  END LOOP;
  SELECT user_id INTO actor FROM public.app_user WHERE public.ap02_user_has_effective_right(user_id,'vorgang.bearbeiten') ORDER BY user_id LIMIT 1;

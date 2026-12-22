@@ -43,3 +43,18 @@ test("Effective club document right and caller-scoped reads guard privileged sen
   assert.ok(section);
   assert.match(section[1], /verify_jwt\s*=\s*true/);
 });
+
+test("club dispatch uses compatible SMTP aliases, validates before reserving", () => {
+  for (const name of ["SMTP_HOST","SMTP_Host","SMTP_PASSWORD","smtpPassword","SMTP_PORT","SMTP_FROM","SMTP_From"])
+    assert.ok(source.includes(`Deno.env.get("${name}")`));
+  assert.match(source, /Number\.isInteger\(port\)/);
+  assert.ok(source.indexOf('stage = "SMTP_CONFIG"') < source.indexOf('stage = "RESERVATION"'));
+  assert.ok(source.indexOf('stage = "RESERVATION"') < source.indexOf('stage = "SMTP_SEND"'));
+});
+test("mail errors expose only fixed diagnostics and preserve the reservation fence", () => {
+  for (const code of ["PDF_HASH_MISMATCH","PDF_METADATA_MISSING","PDF_DOWNLOAD_FAILED","SMTP_CONFIG_FAILED","DELIVERY_RECORD_FAILED"])
+    assert.ok(source.includes(code));
+  assert.match(source, /console\.error\("\[kgv-send-club-documents\] dispatch failure", \{ stage, diagnosticCode, reserved: reservation !== null \}\)/);
+  assert.match(source, /diagnostic_code: diagnosticCode/);
+  assert.match(source, /if \(admin && reservation\).*state: "unknown"/);
+});

@@ -53,3 +53,17 @@ test("web dispatch UI is server-driven, displays paper evidence and keeps retry 
   assert.doesNotMatch(ui, /input[^>]+(?:email|empfänger)|freie Empfängeradresse/i);
   assert.doesNotMatch(ui, /Nebenmitglied.*find|list.*Nebenmitglied/i);
 });
+
+test("failed or ambiguous requests always invalidate old dispatch and load server state", async () => {
+  const ui = await readFile(panel, "utf8");
+  assert.match(ui, /finally\s*\{[\s\S]*?refresh\(\);[\s\S]*?setBusy\(false\)/);
+  assert.match(ui, /const current = isCurrent\(view\) \? view : null/);
+  assert.match(ui, /scope\.communicationId === communicationId && scope\.requestedId === requestedId && scope\.revision === revision/);
+  assert.match(ui, /scope\.session === session/);
+  assert.match(ui, /return \(\) => \{ active = false; \}/);
+  assert.match(ui, /if \(active\) setView\(/);
+  assert.match(ui, /display\.error && <p className="notice" role="status">\{display\.error\}/);
+  assert.match(ui, /current\.allowed && display\.canSend/);
+  assert.match(ui, /current\.allowed && display\.canRedispatch/);
+  assert.match(ui, /Versandstatus aktualisieren/);
+});

@@ -25,4 +25,13 @@ public sealed class VereinsdokumentFassungHelperTests
         Assert.Equal("vereinsunterlagen/satzung/01.01.2027/Satzung.pdf", VereinsdokumentFassungHelper.CreateStoragePath("satzung", "01.01.2027", "Satzung.pdf"));
         Assert.Throws<InvalidOperationException>(() => VereinsdokumentFassungHelper.CreateStoragePath("satzung", "v1", "Satzung.docx"));
     }
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("a/b")]
+    [InlineData("  ")]
+    public void Storage_path_rejects_unsafe_segments(string version)
+    {
+        Assert.Throws<InvalidOperationException>(() => VereinsdokumentFassungHelper.CreateStoragePath("satzung", version, "Satzung.pdf"));
+    }
 }

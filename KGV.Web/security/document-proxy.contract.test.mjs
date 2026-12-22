@@ -47,3 +47,23 @@ for (const guard of ["mayReadDocument(auth, documentId)", "mayUseHistoricalContr
 }
 assert.match(downloadSection, /action === "download_historical_contract"[\s\S]*requireHistoricalContractRegistration/);
 assert.doesNotMatch(edgeFunction, /webViewLink|web_view_link/);
+
+// R05: the same current-session proxy is mandatory for every document backend.
+const bytesStart = infrastructure.indexOf("public Task<byte[]?> DownloadDokumentContentAsync");
+const bytesEnd = infrastructure.indexOf("private async Task<byte[]?> DownloadDokumentFromProxyAsync", bytesStart);
+assert.ok(bytesStart >= 0 && bytesEnd > bytesStart);
+const bytesMethod = infrastructure.slice(bytesStart, bytesEnd);
+assert.match(bytesMethod, /return DownloadDokumentFromProxyAsync\(document\.Id\);/);
+assert.doesNotMatch(bytesMethod, /DriveFileId|StoragePath|CreateSignedUrl|ResolveDokumentOpenUrlAsync|GetByteArrayAsync/);
+const proxy = infrastructure.slice(bytesEnd, infrastructure.indexOf("private static DokumentUploadRequest", bytesEnd));
+assert.match(proxy, /GetAccessTokenAsync/);
+assert.match(proxy, /new \{ action, document_id = documentId \}/);
+assert.match(proxy, /AuthenticationHeaderValue\("Bearer", token\)/);
+assert.match(infrastructure, /DownloadDokumentFromProxyAsync\(documentId, "download_historical_contract"\)/);
+const storageDownload = downloadSection.slice(downloadSection.indexOf("if (!driveFileId)"), downloadSection.indexOf("getGoogleAccessToken()"));
+assert.match(storageDownload, /document\.bucket !== "dokumente"/);
+assert.match(storageDownload, /\.from\("dokumente"\)\.download\(document\.storage_path\)/);
+assert.match(storageDownload, /"Cache-Control": "private, no-store"/);
+assert.doesNotMatch(storageDownload, /payload\.(storage_path|bucket)/);
+
+assert.match(webRepository, /URL\.createObjectURL\(prepareDocumentBlobForOpen\(await response\.blob\(\)\)\)/);
