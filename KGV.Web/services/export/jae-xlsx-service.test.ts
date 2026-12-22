@@ -29,3 +29,10 @@ test("JAE document workbook serializes and reopens without streaming dependencie
   assert.ok(reopened.getWorksheet("JAE erweitert"));
   assert.ok(reopened.getWorksheet("Haupt-Unterzähler"));
 });
+
+test("JAE loads the official browser workbook lazily, never the Node document entry", async () => {
+  const source = await readFile(new URL("./jae-xlsx-service.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /^import (?!type\b).*from ["']exceljs(?:\/[^"']*)?["']/m);
+  assert.doesNotMatch(source, /exceljs\/lib\//);
+  assert.match(source, /await import\("exceljs\/dist\/exceljs\.min\.js"\)/);
+});
