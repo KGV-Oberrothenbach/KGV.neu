@@ -295,7 +295,7 @@ public sealed class MyArbeitsstundenPage : ContentPage
             if (GetContextMemberId() != row.MitgliedId || _decisionButton.BindingContext != row) return;
             if (!await _supabaseService.SaveDutyDecisionAsync(row.MitgliedId, year, action,
                 date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), reason.Trim()))
-                await DisplayAlertAsync("Pflichtstunden", "Beschluss konnte nicht gespeichert werden.", "OK");
+                await DisplayAlertAsync("Pflichtstunden", "Speicherung nicht bestätigt. Bitte nach dem Schließen den aktualisierten Stand prüfen, bevor du erneut speicherst.", "OK");
             await LoadSummaryAsync();
         }
         catch (Exception)

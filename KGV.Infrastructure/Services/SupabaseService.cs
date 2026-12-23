@@ -3454,11 +3454,10 @@ namespace KGV.Infrastructure.Services
             async () =>
             {
                 var client = await EnsureClientAsync();
-                await client.Rpc<JsonElement>("pflichtstunden_beschliessen", new
+                return await client.Rpc<bool>("pflichtstunden_beschliessen", new
                 {
                     p_id = id, p_jahr = year, p_aktion = action, p_datum = date, p_grund = reason
                 });
-                return true;
             }, false);
 
         public Task<bool> ReviewArbeitsstundeAsync(int arbeitsstundeId, string aktion, string begruendung, DateTime? datum = null, decimal? stunden = null, string? artDerArbeit = null) => ExecuteAsync(
