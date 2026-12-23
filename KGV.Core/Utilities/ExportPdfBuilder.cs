@@ -313,6 +313,7 @@ namespace KGV.Core.Utilities
             DrawGroup("Stunden fertig", summaryRows.Where(r => string.Equals(GetRowValue(r, "status"), "Stunden fertig", StringComparison.OrdinalIgnoreCase)));
             DrawGroup("Wartungsverträge", summaryRows.Where(r => GetRowValue(r, "status").StartsWith("Wartungsvertrag", StringComparison.OrdinalIgnoreCase)));
             DrawGroup("Aufgrund Altersregelung befreit", summaryRows.Where(r => string.Equals(GetRowValue(r, "regelgrund"), "altersbefreiung", StringComparison.OrdinalIgnoreCase)));
+            DrawGroup("Durch Vorstandsbeschluss befreit", summaryRows.Where(r => string.Equals(GetRowValue(r, "regelgrund"), "Vorstandsbeschluss", StringComparison.OrdinalIgnoreCase)));
 
             using var ms = new MemoryStream();
             doc.Save(ms, false);

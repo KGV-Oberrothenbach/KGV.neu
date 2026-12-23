@@ -126,6 +126,7 @@ public sealed class MyArbeitsstundenPage : ContentPage
                         }
                     },
                     _summaryStatusLabel,
+                    _decisionButton,
                     new Label
                     {
                         Text = "Die Übersicht bleibt bewusst ruhig. Erfassen und Bearbeiten öffnen als eigener mobiler Schritt statt im selben Sammelformular.",
@@ -267,8 +268,54 @@ public sealed class MyArbeitsstundenPage : ContentPage
         }
     }
 
+    private readonly Button _decisionButton = new() { IsVisible = false };
+
+    private async void SaveDecision(object? sender, EventArgs args)
+    {
+        if (_decisionButton.BindingContext is not PflichtstundenUebersichtRecord row ||
+            row.SaisonJahr is not int year || GetContextMemberId() != row.MitgliedId) return;
+        _decisionButton.IsEnabled = false;
+        try
+        {
+            var action = row.Regelgrund == "Vorstandsbeschluss"
+                ? await DisplayActionSheetAsync($"Befreiung {year}", "Abbrechen", null, "ändern", "widerrufen")
+                : "befreien";
+            if (action is not ("ändern" or "widerrufen" or "befreien")) return;
+            var input = await DisplayPromptAsync($"Vorstandsbeschluss {year}", "Beschlussdatum (TT.MM.JJJJ)", "Weiter", "Abbrechen");
+            if (input is null) return;
+            if (!DateTime.TryParseExact(input.Trim(), "dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var date) || date > DateTime.Today)
+            {
+                await DisplayAlertAsync("Beschlussdatum", "Bitte ein gültiges Datum bis heute eingeben.", "OK");
+                return;
+            }
+            var reason = await DisplayPromptAsync($"Pflichtstunden {year}", "Begründung", "Weiter", "Abbrechen", maxLength: 500);
+            if (string.IsNullOrWhiteSpace(reason)) return;
+            if (!await DisplayAlertAsync("Beschluss speichern", $"Saison {year} – {action}?\n{date:dd.MM.yyyy} · {reason}", "Speichern", "Abbrechen")) return;
+            if (GetContextMemberId() != row.MitgliedId || _decisionButton.BindingContext != row) return;
+            if (!await _supabaseService.SaveDutyDecisionAsync(row.MitgliedId, year, action,
+                date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), reason.Trim()))
+                await DisplayAlertAsync("Pflichtstunden", "Beschluss konnte nicht gespeichert werden.", "OK");
+            await LoadSummaryAsync();
+        }
+        catch (Exception)
+        {
+            await DisplayAlertAsync("Pflichtstunden", "Speicherstand unklar. Bitte die Seite erneut öffnen.", "OK");
+        }
+        finally { _decisionButton.IsEnabled = true; }
+    }
+
     private void SetSummary(PflichtstundenUebersichtRecord? summary)
     {
+        _decisionButton.BindingContext = summary;
+        _decisionButton.IsVisible = summary?.SaisonJahr is > 0 && summary.MitgliedId == summary.HauptmitgliedId
+            && _memberContextState.SelectedMember?.Id == summary.MitgliedId
+            && PermissionChecks.CanEditWorkHours(_state.CurrentUserContext)
+            && PermissionChecks.CanApproveWorkHours(_state.CurrentUserContext);
+        _decisionButton.Text = summary?.Regelgrund == "Vorstandsbeschluss"
+            ? "Befreiung ändern oder widerrufen" : "Von Pflichtstunden befreien";
+        _decisionButton.Clicked -= SaveDecision;
+        _decisionButton.Clicked += SaveDecision;
         _summarySaisonLabel.Text = summary?.SaisonJahr is > 0
             ? $"Saison {summary.SaisonJahr}"
             : "Aktuell keine Pflichtstundenübersicht verfügbar";
