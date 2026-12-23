@@ -157,9 +157,9 @@ try {
                 $KgvBranch -eq 'main'
             ) {
                 $Approval = Read-Host `
-                    'AWR auf main ausdruecklich freigeben: MAIN eingeben'
+                    'AWR auf main starten? [J/N]'
 
-                if ($Approval -cne 'MAIN') {
+                if ($Approval -ine 'J') {
                     throw 'Keine Freigabe fuer main'
                 }
             }
@@ -171,10 +171,13 @@ try {
         $AllowMain = $false
 
         if ($KgvBranch -eq 'main') {
-            $Approval = Read-Host `
-                'Commit und Push nach main freigeben: MAIN eingeben'
+            $Approved = if ($Mode -eq 'AwrFinalize') {
+                (Read-Host 'Commit und Push nach main freigeben? [J/N]') -ieq 'J'
+            } else {
+                (Read-Host 'Commit und Push nach main freigeben: MAIN eingeben') -ceq 'MAIN'
+            }
 
-            if ($Approval -cne 'MAIN') {
+            if (-not $Approved) {
                 throw 'Keine Freigabe fuer main'
             }
 
