@@ -70,8 +70,13 @@ test('FR212: MAUI account and role menus have distinct rights and write gates', 
   assert.match(visible,/_v2RightsButton/);
   assert.doesNotMatch(visible,/_saveRoleButton|_permissionOverridesLayout/);
   const screen=src('KGV.Maui/Pages/FachrechteV2AdministrationPage.cs');
-  assert.match(screen,/var ready = _canManageRights &&/);
-  assert.match(screen,/save.IsEnabled = _canManageRights &&/);
-  assert.match(screen,/if \(!_canManageRights \|\| _busy/);
-  assert.match(screen,/await client.Rpc<bool>\("ap02_has_effective_right"/);
+  // RB01: one save button for the complete draft; both the UI and the RPC path remain gated.
+  assert.match(screen,/var ready = _canManageRights && !_busy && _selected != null && HasReason;/);
+  assert.match(screen,/_save\.IsEnabled = ready && HasChanges;/);
+  assert.match(screen,/if \(!_canManageRights \|\| _busy \|\| _selected == null \|\| !HasReason\) return;/);
+  assert.match(screen,/await client.Rpc<bool>\("ap02_has_effective_right", new \{ p_fachrecht = "berechtigungen\.lesen" \}\)/);
+  assert.match(screen,/_canManageRights = mayRead && await client.Rpc<bool>\("ap02_has_effective_right", new \{ p_fachrecht = RolesPermission \}\)/);
+  assert.match(screen,/await ExecuteChangeAsync\(client => client.Rpc<int>\("ap02_save_user_rights"/);
+  assert.ok(screen.indexOf('if (!_canManageRights)') < screen.indexOf('await operation(client);'));
+  assert.doesNotMatch(screen,/Rpc<bool>\("ap02_set_permission_override"/);
 });
