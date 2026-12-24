@@ -2,9 +2,11 @@
 ALTER TABLE public.vereinsfunktion ADD COLUMN standard_hauptrolle_code text REFERENCES public.hauptrolle(code) ON DELETE RESTRICT;
 UPDATE public.vereinsfunktion SET standard_hauptrolle_code=CASE schluessel
  WHEN 'vorstandsvorsitzender' THEN 'vorstand' WHEN 'vertreter' THEN 'vorstand'
+ WHEN 'vorsitz_1' THEN 'vorstand' WHEN 'vorsitz_2' THEN 'vorstand'
  WHEN 'kassenwart' THEN 'vorstand_kassenwart' WHEN 'schriftfuehrer' THEN 'vorstand_schriftfuehrer'
+ WHEN 'schriftführer' THEN 'vorstand_schriftfuehrer'
  WHEN 'bauausschuss' THEN 'bauausschuss' END
-WHERE schluessel IN ('vorstandsvorsitzender','vertreter','kassenwart','schriftfuehrer','bauausschuss');
+WHERE schluessel IN ('vorstandsvorsitzender','vertreter','vorsitz_1','vorsitz_2','kassenwart','schriftfuehrer','schriftführer','bauausschuss');
 
 CREATE FUNCTION public.ap02_function_main_role(p_user_id uuid) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
