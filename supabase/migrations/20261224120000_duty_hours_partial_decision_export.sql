@@ -50,7 +50,10 @@ declare src text; ns text; fn regprocedure;
         end if;$new$;
 begin
  fn:='public.fn_berechne_pflichtstunden_status(bigint,bigint)'::regprocedure;
- src:=pg_get_functiondef(fn);
+ -- PostgreSQL preserves function-body line endings; normalize both templates and live source.
+ old_decision:=replace(old_decision,chr(13)||chr(10),chr(10));
+ new_decision:=replace(new_decision,chr(13)||chr(10),chr(10));
+ src:=replace(pg_get_functiondef(fn),chr(13)||chr(10),chr(10));
  if position(old_decision in src)=0 then raise exception 'Unbekannte Pflichtstundenformel'; end if;
  src:=replace(src,old_decision,'if v_hat_befreienden_wartungsvertrag then');
  -- Apply the decision after the standard age, contract and entry-year rules,
@@ -64,7 +67,7 @@ begin
  foreach ns in array array['public','fr211_export_private'] loop
  fn:=to_regprocedure(ns||'.rpc_export_arbeitsstunden_uebersicht(integer,boolean,boolean,boolean,text)');
  if fn is null then raise exception 'Arbeitsstundenexport fehlt: %',ns; end if;
- src:=pg_get_functiondef(fn);
+ src:=replace(pg_get_functiondef(fn),chr(13)||chr(10),chr(10));
  if position('where m.aktiv' in src)=0 then raise exception 'Unbekannter Export: %',ns; end if;
  src:=replace(src,'where m.aktiv',
      'where v.mitglied_id = v.hauptmitglied_id and m.aktiv');
