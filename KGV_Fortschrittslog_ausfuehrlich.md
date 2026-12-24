@@ -1,5 +1,11 @@
 # KGV_Fortschrittslog_kompakt
 
+## 2026-12-24 – Arbeitsstunden: zentrale Sollstunden und Vorstandsbeschlüsse
+
+- Export verwendet gezielt den Datensatz des Hauptmitglieds aus der zentralen Pflichtstundenansicht. Altersregeln unverändert.
+- Vorstandsbeschlüsse können Sollstunden einschließlich 0 festlegen, ändern oder widerrufen. MAUI und Web verwenden dieselbe RPC; bestehende vollständige Befreiungen bleiben erhalten.
+- SQL-Demo-Regression in zurückgerollter Transaktion PASS: Altersbefreiung, Nebenmitglied, Exportansichten, Teil-/Vollbefreiung, Widerruf, Obergrenze und RPC-Speicherung. Builds und produktive Freigabe offen.
+
 ## 2026-12-22 – R06-A: CI-Replay der Ablesungs-Eindeutigkeit
 
 - CI auf 30d6201: 5/6 erfolgreich; frische Supabase-DB kennt JEA nicht. Index-Migration verwendet nur vorhandene Enum-Labels, bei Demo mit JEA identische Semantik. Kein erneuter Demo-Migrationslauf.

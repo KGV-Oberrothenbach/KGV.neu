@@ -281,6 +281,20 @@ public sealed class MyArbeitsstundenPage : ContentPage
                 ? await DisplayActionSheetAsync($"Befreiung {year}", "Abbrechen", null, "ändern", "widerrufen")
                 : "befreien";
             if (action is not ("ändern" or "widerrufen" or "befreien")) return;
+            decimal? sollstunden = null;
+            if (action != "widerrufen")
+            {
+                var sollInput = await DisplayPromptAsync($"Pflichtstunden {year}", "Neue Sollstunden (0 = vollständige Befreiung)", "Weiter", "Abbrechen",
+                    initialValue: (row.PflichtstundenSoll ?? 0).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture), keyboard: Keyboard.Numeric);
+                if (sollInput is null) return;
+                if (!decimal.TryParse(sollInput.Trim().Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint,
+                    System.Globalization.CultureInfo.InvariantCulture, out var value) || value < 0 || decimal.Round(value, 2) != value)
+                {
+                    await DisplayAlertAsync("Sollstunden", "Bitte gültige Sollstunden mit höchstens zwei Nachkommastellen eingeben.", "OK");
+                    return;
+                }
+                sollstunden = value;
+            }
             var input = await DisplayPromptAsync($"Vorstandsbeschluss {year}", "Beschlussdatum (TT.MM.JJJJ)", "Weiter", "Abbrechen");
             if (input is null) return;
             if (!DateTime.TryParseExact(input.Trim(), "dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture,
@@ -291,11 +305,15 @@ public sealed class MyArbeitsstundenPage : ContentPage
             }
             var reason = await DisplayPromptAsync($"Pflichtstunden {year}", "Begründung", "Weiter", "Abbrechen", maxLength: 500);
             if (string.IsNullOrWhiteSpace(reason)) return;
-            if (!await DisplayAlertAsync("Beschluss speichern", $"Saison {year} – {action}?\n{date:dd.MM.yyyy} · {reason}", "Speichern", "Abbrechen")) return;
+            if (!await DisplayAlertAsync("Beschluss speichern", $"Saison {year} – {action}?\n{(sollstunden.HasValue ? $"Neue Sollstunden: {sollstunden:0.##} h\n" : "")}{date:dd.MM.yyyy} · {reason}", "Speichern", "Abbrechen")) return;
             if (GetContextMemberId() != row.MitgliedId || _decisionButton.BindingContext != row) return;
             if (!await _supabaseService.SaveDutyDecisionAsync(row.MitgliedId, year, action,
-                date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), reason.Trim()))
-                await DisplayAlertAsync("Pflichtstunden", "Speicherung nicht bestätigt. Bitte nach dem Schließen den aktualisierten Stand prüfen, bevor du erneut speicherst.", "OK");
+                date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), reason.Trim(), sollstunden))
+            {
+                await LoadSummaryAsync();
+                await DisplayAlertAsync("Pflichtstunden", "Speicherung nicht bestätigt. Der aktuelle Stand wurde neu geladen.", "OK");
+                return;
+            }
             await LoadSummaryAsync();
         }
         catch (Exception)
@@ -313,7 +331,7 @@ public sealed class MyArbeitsstundenPage : ContentPage
             && PermissionChecks.CanEditWorkHours(_state.CurrentUserContext)
             && PermissionChecks.CanApproveWorkHours(_state.CurrentUserContext);
         _decisionButton.Text = summary?.Regelgrund == "Vorstandsbeschluss"
-            ? "Befreiung ändern oder widerrufen" : "Von Pflichtstunden befreien";
+            ? "Sollstundenbeschluss ändern oder widerrufen" : "Sollstunden per Beschluss festlegen";
         _decisionButton.Clicked -= SaveDecision;
         _decisionButton.Clicked += SaveDecision;
         _summarySaisonLabel.Text = summary?.SaisonJahr is > 0

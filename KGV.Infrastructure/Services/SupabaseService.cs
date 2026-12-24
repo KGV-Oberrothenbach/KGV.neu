@@ -3449,15 +3449,16 @@ namespace KGV.Infrastructure.Services
                 return true;
             },
             false);
-        public Task<bool> SaveDutyDecisionAsync(int id, int year, string action, string date, string reason) => ExecuteAsync(
+        public Task<bool> SaveDutyDecisionAsync(int id, int year, string action, string date, string reason, decimal? sollstunden = null) => ExecuteAsync(
             "SaveDutyDecisionAsync",
             async () =>
             {
                 var client = await EnsureClientAsync();
-                return await client.Rpc<bool>("pflichtstunden_beschliessen", new
+                await client.Rpc("pflichtstunden_soll_beschliessen", new
                 {
-                    p_id = id, p_jahr = year, p_aktion = action, p_datum = date, p_grund = reason
+                    p_id = id, p_jahr = year, p_aktion = action, p_datum = date, p_grund = reason, p_sollstunden = sollstunden
                 });
+                return true;
             }, false);
 
         public Task<bool> ReviewArbeitsstundeAsync(int arbeitsstundeId, string aktion, string begruendung, DateTime? datum = null, decimal? stunden = null, string? artDerArbeit = null) => ExecuteAsync(

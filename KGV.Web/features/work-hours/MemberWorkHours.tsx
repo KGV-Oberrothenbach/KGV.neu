@@ -107,12 +107,18 @@ export function MemberWorkHours({ session, memberId, saisonId, canEditOwn, canEd
           const form = event.currentTarget;
           const values = new FormData(form);
           const action = values.get("action");
-          if (saving || !window.confirm("Pflichtstunden für " + summary.saison_jahr + " – " + action + "?")) return;
+          const rawSoll = String(values.get("sollstunden") ?? "").trim().replace(",", ".");
+          const sollstunden = action === "widerrufen" ? null : Number(rawSoll);
+          if (sollstunden !== null && (!/^\d+(\.\d{1,2})?$/.test(rawSoll) || !Number.isFinite(sollstunden))) {
+            setMessage("Bitte gültige Sollstunden mit höchstens zwei Nachkommastellen eingeben.");
+            return;
+          }
+          if (saving || !window.confirm("Pflichtstunden für " + summary.saison_jahr + " – " + action + (sollstunden === null ? "" : ": " + sollstunden + " h") + "?")) return;
           setSaving(true);
           try {
-            await callSupabaseRpc({ club, session }, "pflichtstunden_beschliessen", {
+            await callSupabaseRpc({ club, session }, "pflichtstunden_soll_beschliessen", {
               p_id: memberId, p_jahr: summary.saison_jahr, p_aktion: action,
-              p_datum: values.get("date"), p_grund: String(values.get("reason")).trim()
+              p_datum: values.get("date"), p_grund: String(values.get("reason")).trim(), p_sollstunden: sollstunden
             });
             form.reset();
             await load();
@@ -122,8 +128,9 @@ export function MemberWorkHours({ session, memberId, saisonId, canEditOwn, canEd
         }}>
           <fieldset disabled={saving}>
             <label>Aktion<select name="action">{summary.regelgrund === "Vorstandsbeschluss" ?
-              <><option value="ändern">Befreiung ändern</option><option value="widerrufen">Befreiung widerrufen</option></> :
-              <option value="befreien">Von Pflichtstunden befreien</option>}</select></label>
+              <><option value="ändern">Sollstunden ändern</option><option value="widerrufen">Beschluss widerrufen</option></> :
+              <option value="befreien">Sollstunden festlegen</option>}</select></label>
+            <label>Neue Sollstunden (0 = vollständige Befreiung)<input name="sollstunden" inputMode="decimal" defaultValue={summary.pflichtstunden_soll ?? 0} /></label>
             <label>Beschlussdatum<input type="date" name="date" required /></label>
             <label>Begründung<input name="reason" maxLength={500} required /></label>
             <button type="submit">Beschluss speichern</button>
