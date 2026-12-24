@@ -35,7 +35,9 @@ assert.match(login, /Loaded \+= async \(_, _\) => await StartBiometricLoginIfAva
 assert.match(login, /await LoginWithBiometricsAsync\(\)/);
 assert.match(login, /await _authService\.RestoreSessionAsync\(tokens\)/);
 assert.match(app, /_services\.GetService<BiometricSessionStore>\(\)\?\.Clear\(\)/);
-assert.match(login, /_biometricSessionStore\.Clear\(\)/);
+assert.doesNotMatch(login, /_biometricSessionStore\.Clear\(\)/);
+assert.match(app, /ClearActiveSessionAsync[\s\S]*?store\.SaveAsync\(scope, tokens\)[\s\S]*?authService\.LockSessionAsync\(\)/);
+assert.match(login, /SaveAsync\(scope, refreshedTokens\)/);
 assert.match(state, /void Clear\(\)/);
 assert.match(state, /CurrentUserId = null/);
 assert.match(state, /CurrentMitgliedId = null/);

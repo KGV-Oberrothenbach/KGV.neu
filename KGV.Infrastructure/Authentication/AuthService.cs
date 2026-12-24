@@ -262,6 +262,22 @@ namespace KGV.Infrastructure.Authentication
             catch { return false; }
         }
 
+        public async Task LockSessionAsync()
+        {
+            try
+            {
+                if (_clientFactory is SupabaseClientFactory factory)
+                    await factory.ResetLocalClientAsync();
+                else
+                    await LogoutAsync();
+            }
+            finally
+            {
+                _client = null;
+                ResetAuthState();
+            }
+        }
+
         public async Task LogoutAsync()
         {
             try

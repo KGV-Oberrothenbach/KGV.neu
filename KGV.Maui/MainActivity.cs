@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
+using Android.Content;
 using Android.App;
 using Android.Content.PM;
 using Android.OS;
@@ -122,8 +124,44 @@ public class MainActivity : MauiAppCompatActivity
         }
     }
 
+    private const int CreatePdfRequestCode = 4721;
+    private TaskCompletionSource<Android.Net.Uri?>? _pdfDestination;
+
+    public Task<Android.Net.Uri?> ChoosePdfDestinationAsync(string fileName)
+    {
+        if (_pdfDestination != null)
+            throw new InvalidOperationException("Ein Speicherdialog ist bereits geöffnet.");
+        var pending = new TaskCompletionSource<Android.Net.Uri?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pdfDestination = pending;
+        try
+        {
+            using var intent = new Intent(Intent.ActionCreateDocument);
+            intent.AddCategory(Intent.CategoryOpenable);
+            intent.SetType("application/pdf");
+            intent.PutExtra(Intent.ExtraTitle, fileName);
+            StartActivityForResult(intent, CreatePdfRequestCode);
+            return pending.Task;
+        }
+        catch
+        {
+            _pdfDestination = null;
+            throw;
+        }
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode != CreatePdfRequestCode) return;
+        var pending = _pdfDestination;
+        _pdfDestination = null;
+        pending?.TrySetResult(resultCode == Result.Ok ? data?.Data : null);
+    }
+
     protected override void OnDestroy()
     {
+        _pdfDestination?.TrySetResult(null);
+        _pdfDestination = null;
         try
         {
             _backPressedCallback?.Remove();

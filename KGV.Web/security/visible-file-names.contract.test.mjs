@@ -31,3 +31,18 @@ test("historische Uploads und Vereinsunterlagen behalten den gewählten Namen", 
   assert.doesNotMatch(historical, /SichtbarerDateiname|automatische Umbenennung/i);
   assert.doesNotMatch(club, /SichtbarerDateiname|automatische Umbenennung/i);
 });
+
+
+test("PDF lokal speichern nutzt den nativen Android-Dateidialog unabhängig vom Teilen", async () => {
+  const viewer = await read("KGV.Maui/Pages/PdfViewerPage.cs");
+  const activity = await read("KGV.Maui/MainActivity.cs");
+  assert.match(viewer, /Text = "Speichern unter …"/);
+  assert.match(viewer, /Text = "Teilen"/);
+  assert.match(viewer, /ChoosePdfDestinationAsync\(_shareFileName\)/);
+  assert.match(viewer, /if \(destination == null\) return;/);
+  assert.match(viewer, /OpenOutputStream\(destination, "w"\)/);
+  assert.match(viewer, /await input\.CopyToAsync\(output\)/);
+  assert.match(activity, /Intent\.ActionCreateDocument/);
+  assert.match(activity, /intent\.SetType\("application\/pdf"\)/);
+  assert.match(activity, /resultCode == Result\.Ok \? data\?\.Data : null/);
+});

@@ -49,6 +49,7 @@ namespace KGV.Core.Interfaces
         Task<BiometricSessionTokens?> GetSessionTokensAsync();
         Task<bool> RestoreSessionAsync(BiometricSessionTokens tokens);
         Task LogoutAsync();
+        Task LockSessionAsync() => LogoutAsync();
 
         /// <summary>
         /// Rollen des eingeloggten Users

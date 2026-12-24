@@ -470,9 +470,9 @@ public class LoginPage : ContentPage
             AppSettings.AppMode = null;
             AppSettings.Save();
 
+            await OfferBiometricsAfterValidatedAccessAsync(email);
             AppSettings.LastEmail = email;
             AppSettings.Save();
-            await OfferBiometricsAfterValidatedAccessAsync();
 
             var rootSwitched = await SwitchToUserContextAsync(userContext);
             if (!rootSwitched)
@@ -523,7 +523,7 @@ public class LoginPage : ContentPage
         if (tokens == null || !await _biometricAuthenticationService.AuthenticateAsync("Biometrische Anmeldung")) { _biometricPromptStarted = false; return; }
         if (!await _authService.RestoreSessionAsync(tokens))
         {
-            _biometricSessionStore.Clear();
+            await _authService.LockSessionAsync();
             _userContextState.Clear();
             _statusLabel.Text = "Die gespeicherte Anmeldung ist nicht mehr gültig. Bitte mit Passwort anmelden.";
             _biometricPromptStarted = false;
@@ -531,7 +531,7 @@ public class LoginPage : ContentPage
         }
         if (!Guid.TryParse(_authService.CurrentUserId, out var userId))
         {
-            await RejectInvalidAccessAsync("BIOMETRIC_ACCESS_DENIED", "Die gespeicherte Anmeldung besitzt keinen gültigen KGV-Zugang mehr. Bitte normal anmelden.", true);
+            await RejectInvalidAccessAsync("BIOMETRIC_ACCESS_DENIED", "Die gespeicherte Anmeldung besitzt keinen gültigen KGV-Zugang mehr. Bitte normal anmelden.");
             _biometricPromptStarted = false;
             return;
         }
@@ -544,31 +544,43 @@ public class LoginPage : ContentPage
             _userContextState.CurrentAppMode = PermissionChecks.HasAnyManagementWorkspaceAccess(userContext) ? AppMode.Admin : AppMode.User;
             if (userContext.MitgliedId is > 0 and <= int.MaxValue)
                 _userContextState.CurrentNebenMitgliedId = (await _supabaseService.GetNebenmitgliedByHauptmitgliedIdAsync((int)userContext.MitgliedId.Value))?.Id;
+            if (!HasRequiredMembershipContext(userContext))
+            {
+                await RejectInvalidAccessAsync("BIOMETRIC_ACCESS_DENIED", "Die gespeicherte Anmeldung besitzt keinen gültigen KGV-Zugang mehr. Bitte normal anmelden.");
+                return;
+            }
+            if (scope != null && await _authService.GetSessionTokensAsync() is { } refreshedTokens)
+                await _biometricSessionStore.SaveAsync(scope, refreshedTokens);
             if (!await SwitchToUserContextAsync(userContext))
-                await RejectInvalidAccessAsync("BIOMETRIC_ACCESS_DENIED", "Die gespeicherte Anmeldung besitzt keinen gültigen KGV-Zugang mehr. Bitte normal anmelden.", true);
+                await RejectInvalidAccessAsync("BIOMETRIC_ACCESS_DENIED", "Die gespeicherte Anmeldung besitzt keinen gültigen KGV-Zugang mehr. Bitte normal anmelden.");
         }
         catch (KgvAccessDeniedException)
         {
-            await RejectInvalidAccessAsync("BIOMETRIC_ACCESS_DENIED", "Die gespeicherte Anmeldung besitzt keinen gültigen KGV-Zugang mehr. Bitte normal anmelden.", true);
+            await RejectInvalidAccessAsync("BIOMETRIC_ACCESS_DENIED", "Die gespeicherte Anmeldung besitzt keinen gültigen KGV-Zugang mehr. Bitte normal anmelden.");
         }
         finally { _biometricPromptStarted = false; }
     }
 
-    private async Task RejectInvalidAccessAsync(string marker, string message, bool clearBiometrics = false)
+    private async Task RejectInvalidAccessAsync(string marker, string message)
     {
         AppFileLog.Marker(marker);
-        if (clearBiometrics) _biometricSessionStore.Clear();
         try { await _supabaseService.ReleaseAllBrowserEditLocksAsync(_clientInstanceIdProvider.GetClientInstanceId()); } catch { /* Fail-closed logout must not depend on lock I/O. */ }
         _userContextState.Clear();
         try { await _authService.LogoutAsync(); } catch { /* The local fail-closed state must not depend on logout I/O. */ }
         _statusLabel.Text = message;
     }
 
-    private async Task OfferBiometricsAfterValidatedAccessAsync()
+    private async Task OfferBiometricsAfterValidatedAccessAsync(string email)
     {
         var biometricTokens = await _authService.GetSessionTokensAsync();
         var scope = BiometricScope();
-        if (biometricTokens == null || scope is null || await _biometricSessionStore.HasDecisionAsync(scope) || !await _biometricAuthenticationService.IsAvailableAsync()) return;
+        if (biometricTokens == null || scope is null || !await _biometricAuthenticationService.IsAvailableAsync()) return;
+        if (await _biometricSessionStore.IsEnabledAsync(scope) && string.Equals(AppSettings.LastEmail, email, StringComparison.OrdinalIgnoreCase))
+        {
+            await _biometricSessionStore.SaveAsync(scope, biometricTokens);
+            return;
+        }
+        if (await _biometricSessionStore.HasDecisionAsync(scope) && string.Equals(AppSettings.LastEmail, email, StringComparison.OrdinalIgnoreCase)) return;
         if (await DisplayAlertAsync("Biometrische Anmeldung aktivieren?", "Beim nächsten Start kannst du dich auf diesem Gerät mit Biometrie anmelden. Die Sitzungsdaten werden geschützt im Android-Keystore gespeichert.", "Aktivieren", "Nicht jetzt"))
             await _biometricSessionStore.SaveAsync(scope, biometricTokens);
         else

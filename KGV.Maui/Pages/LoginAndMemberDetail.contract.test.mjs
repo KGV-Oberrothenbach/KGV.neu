@@ -9,7 +9,8 @@ test("biometric login starts automatically once and leaves normal login availabl
   assert.match(login, /Loaded \+= async \(_, _\) => await StartBiometricLoginIfAvailableAsync\(\)/);
   assert.match(login, /_biometricAutoAttempted \|\| _biometricPromptStarted/);
   assert.match(login, /AuthenticateAsync\("Biometrische Anmeldung"\)/);
-  assert.match(login, /_biometricSessionStore\.Clear\(\)/);
+  assert.doesNotMatch(login, /_biometricSessionStore\.Clear\(\)/);
+  assert.match(login, /await _authService\.LockSessionAsync\(\)/);
   assert.doesNotMatch(login, /Mit Biometrie anmelden/);
 });
 

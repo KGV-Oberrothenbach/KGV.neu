@@ -18,6 +18,11 @@ public sealed class BiometricSessionStore
         await SecureStorage.Default.SetAsync(EnabledKey, bool.TrueString);
         await SecureStorage.Default.SetAsync(DecisionKey, bool.TrueString);
     }
+    public async Task<bool> IsEnabledAsync(string? clubId)
+        => !string.IsNullOrWhiteSpace(clubId)
+           && string.Equals(await SecureStorage.Default.GetAsync(EnabledKey), bool.TrueString, StringComparison.Ordinal)
+           && string.Equals(await SecureStorage.Default.GetAsync(ClubKey), clubId, StringComparison.Ordinal);
+
     public async Task<BiometricSessionTokens?> GetAsync(string? clubId)
     {
         if (string.IsNullOrWhiteSpace(clubId)
@@ -33,6 +38,9 @@ public sealed class BiometricSessionStore
     public async Task MarkDeclinedAsync(string clubScope)
     {
         if (string.IsNullOrWhiteSpace(clubScope)) return;
+        SecureStorage.Default.Remove(AccessKey);
+        SecureStorage.Default.Remove(RefreshKey);
+        SecureStorage.Default.Remove(EnabledKey);
         await SecureStorage.Default.SetAsync(ClubKey, clubScope);
         await SecureStorage.Default.SetAsync(DecisionKey, bool.TrueString);
     }

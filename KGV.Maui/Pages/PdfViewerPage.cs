@@ -101,7 +101,14 @@ public sealed class PdfViewerPage : ContentPage
         _zoomOutButton = new Button { Text = "−", WidthRequest = 48 };
         _zoomInButton = new Button { Text = "+", WidthRequest = 48 };
         _resetZoomButton = new Button { Text = "Ansicht zurücksetzen", IsVisible = false };
-        var shareButton = new Button { Text = "Teilen / Drucken" };
+        var shareButton = new Button { Text = "Teilen" };
+        var saveButton = new Button { Text = "Speichern unter …" };
+        saveButton.Clicked += async (_, _) =>
+        {
+            saveButton.IsEnabled = false;
+            try { await SavePdfAsync(); }
+            finally { saveButton.IsEnabled = true; }
+        };
         _previousButton.Clicked += async (_, _) => await ShowPageAsync(_currentPageIndex - 1);
         _nextButton.Clicked += async (_, _) => await ShowPageAsync(_currentPageIndex + 1);
         _zoomOutButton.Clicked += (_, _) => ChangeZoom(-0.5d);
@@ -146,6 +153,7 @@ public sealed class PdfViewerPage : ContentPage
         documentViewport.GestureRecognizers.Add(pinch);
         documentViewport.GestureRecognizers.Add(pan);
 
+        var exportActions = new HorizontalStackLayout { Spacing = 8, HorizontalOptions = LayoutOptions.Center, Children = { saveButton, shareButton } };
         Content = new Grid
         {
             Padding = 12,
@@ -154,19 +162,19 @@ public sealed class PdfViewerPage : ContentPage
                 new RowDefinition(Microsoft.Maui.GridLength.Star),
                 new RowDefinition(Microsoft.Maui.GridLength.Auto),
                 new RowDefinition(Microsoft.Maui.GridLength.Auto),
+                new RowDefinition(Microsoft.Maui.GridLength.Auto),
             },
             Children =
             {
                 documentViewport,
                 navigationBar,
                 _resetZoomButton,
-                shareButton,
+                exportActions,
             },
         };
         Grid.SetRow(_resetZoomButton, 2);
         _resetZoomButton.HorizontalOptions = LayoutOptions.Center;
-        Grid.SetRow(shareButton, 2);
-        shareButton.HorizontalOptions = LayoutOptions.End;
+        Grid.SetRow(exportActions, 3);
     }
 
     protected override async void OnAppearing()
@@ -236,6 +244,34 @@ public sealed class PdfViewerPage : ContentPage
         await ShowPageAsync(Math.Clamp(_currentPageIndex, 0, _pageCount - 1));
 #else
         throw new PlatformNotSupportedException("Die interne PDF-Ansicht ist derzeit für Android verfügbar.");
+#endif
+    }
+
+    private async Task SavePdfAsync()
+    {
+#if ANDROID
+        try
+        {
+            if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not MainActivity activity)
+                throw new InvalidOperationException("Kein Android-Speicherdialog verfügbar.");
+            var destination = await activity.ChoosePdfDestinationAsync(_shareFileName);
+            if (destination == null) return;
+            // Do not export from a page that was removed while the system picker was open.
+            if (Window == null) return;
+            using (var input = File.OpenRead(_cachePath))
+            using (var output = activity.ContentResolver?.OpenOutputStream(destination, "w")
+                ?? throw new IOException("Die Zieldatei konnte nicht geöffnet werden."))
+            {
+                await input.CopyToAsync(output);
+                await output.FlushAsync();
+            }
+            await DisplayAlertAsync("PDF-Export", "PDF wurde gespeichert.", "OK");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[PdfViewerPage] Save failed: {ex.GetType().Name}");
+            await DisplayAlertAsync("PDF-Export", "Die Datei konnte nicht gespeichert werden. Bitte versuche es erneut.", "OK");
+        }
 #endif
     }
 

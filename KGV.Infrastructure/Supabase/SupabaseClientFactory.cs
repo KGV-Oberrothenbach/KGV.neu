@@ -52,6 +52,21 @@ namespace KGV.Infrastructure.Supabase
             }
         }
 
+        // Invalidate only the in-memory client. Server-side refresh tokens remain valid.
+        public async Task ResetLocalClientAsync()
+        {
+            await _initializationLock.WaitAsync();
+            try
+            {
+                var oldClient = _client;
+                _client = null;
+                _clientUrl = null;
+                _clientKey = null;
+                oldClient?.Auth.Shutdown();
+            }
+            finally { _initializationLock.Release(); }
+        }
+
         private bool MatchesCachedClient((string Url, string Key) credentials)
             => _client is not null
                && string.Equals(_clientUrl, credentials.Url, StringComparison.Ordinal)

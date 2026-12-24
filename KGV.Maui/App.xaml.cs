@@ -45,11 +45,12 @@ public partial class App : Application
     {
         _mainWindow = new Window(CreateRootPage());
 
-        _mainWindow.Stopped += (_, _) =>
+        _mainWindow.Stopped += async (_, _) =>
         {
             _inactivityTimer?.Stop();
             Settings.AppSettings.MarkBackgroundedNowUtc();
             Services.Diagnostics.AppFileLog.Marker("APP_STOPPED");
+            await PersistCurrentBiometricTokensAsync();
         };
 
         _mainWindow.Resumed += async (_, _) =>
@@ -348,6 +349,25 @@ public partial class App : Application
         }
     }
 
+    private async Task PersistCurrentBiometricTokensAsync()
+    {
+        if (_userContextState.CurrentUserId == null || _resumeTimeoutResetInProgress) return;
+        try
+        {
+            var context = _vereinskontext.Aktuell;
+            var scope = context == null ? null : Core.Security.BiometricSessionScope.Create(context.VereinId, context.SupabaseUrl);
+            var store = _services.GetRequiredService<BiometricSessionStore>();
+            if (scope == null || !await store.IsEnabledAsync(scope)) return;
+            var auth = _services.GetRequiredService<IAuthService>();
+            if (await auth.GetSessionTokensAsync() is { } tokens && _userContextState.CurrentUserId != null && ReferenceEquals(context, _vereinskontext.Aktuell))
+                await store.SaveAsync(scope, tokens);
+        }
+        catch (Exception ex)
+        {
+            Services.Diagnostics.AppFileLog.Warning("KGV.Lifecycle", $"Biometriesitzung konnte nicht aktualisiert werden: {ex.GetType().Name}");
+        }
+    }
+
     private async Task ClearActiveSessionAsync()
     {
         await ReleaseCurrentClientLocksAsync("Logout");
@@ -355,10 +375,25 @@ public partial class App : Application
         {
             var authService = _services.GetService<IAuthService>();
             if (authService != null)
-                await authService.LogoutAsync();
+            {
+                var context = _vereinskontext.Aktuell;
+                var scope = context == null ? null : Core.Security.BiometricSessionScope.Create(context.VereinId, context.SupabaseUrl);
+                var store = _services.GetRequiredService<BiometricSessionStore>();
+                if (scope != null && await store.IsEnabledAsync(scope))
+                {
+                    var tokens = await authService.GetSessionTokensAsync();
+                    if (tokens != null) await store.SaveAsync(scope, tokens);
+                    await authService.LockSessionAsync();
+                }
+                else
+                    await authService.LogoutAsync();
+            }
         }
         catch (Exception ex)
         {
+            // If secure token persistence fails, still end the active session.
+            if (_services.GetService<IAuthService>() is { } authService)
+                await authService.LogoutAsync();
             Services.Diagnostics.AppFileLog.Warning("KGV.Lifecycle", $"Logout beim Resume-Timeout fehlgeschlagen: {ex.GetType().Name}: {ex.Message}");
         }
     }
