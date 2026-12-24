@@ -1,5 +1,9 @@
 # KGV Entwicklungslog
 
+## 2026-12-24 – Rollenstandards und Vereinsfunktionen
+
+- Rollenstandardrechte: gesammelt speichern (eine Begründung, transaktionaler Batch). Standard-Hauptrollen werden direkt den Vereinsfunktionen zugeordnet und wirken sofort auf aktuelle sowie zukünftige Funktionsträger. Keine Pflichtbegründung bzw. kein eigener Audit-Eintrag für die Funktionszuordnung. Individuelle Rechte und Admin-Schutz bleiben erhalten. SQL-Rollback-Prüfungen und UI-Vertragstests PASS; vollständiger Build/Regression offen.
+
 ## 2026-12-24 – Arbeitsstunden: zentrale Sollstunden und Vorstandsbeschlüsse
 
 - Export verwendet gezielt den Datensatz des Hauptmitglieds aus der zentralen Pflichtstundenansicht. Altersregeln unverändert.

@@ -17,3 +17,7 @@ assert.doesNotMatch(page, /Vorsitz|Bauausschuss|app_user\.role/);
 for (const purpose of ["impressum", "vertragsunterzeichnung", "mitgliedsaufnahme_abstimmung", "mitgliedsaufnahme_entscheidung", "wartungsvertrag_entscheidung"]) assert.match(page, new RegExp(`"${purpose}"`));
 assert.match(service, /GetVereinsfunktionBesetzungenAsync/);
 console.log("MAUI club-function management contract passed");
+
+assert.match(page, /ap02_list_function_main_roles/);
+assert.match(page, /ap02_set_function_main_roles/);
+assert.match(page, /Standardrollen bearbeiten/);

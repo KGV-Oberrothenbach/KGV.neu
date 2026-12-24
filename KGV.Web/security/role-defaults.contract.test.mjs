@@ -10,8 +10,8 @@ test('role matrix is routed through named effective rights and guarded RPCs',()=
  assert.match(nav,/group\.items\.length > 0/);
  assert.match(matrix,/raw\.length !== 385/);
  assert.match(matrix,/ap02_list_role_defaults/);
- assert.match(matrix,/ap02_set_role_default/);
- assert.match(matrix,/p_erwartet: cell\.erlaubt/);
+ assert.match(matrix,/ap02_set_role_defaults/);
+ assert.match(matrix,/erwartet: cell\.erlaubt/);
  assert.match(matrix,/!canManageRights \|\| !cell\.editierbar/);
 });
 test('both clients use the atomic reset and refresh rights',()=>{
@@ -25,4 +25,25 @@ test('both clients use the atomic reset and refresh rights',()=>{
 test('existing role mapping tables remain the only default store, system rights locked and audit required',()=>{
  const sql=src('../../supabase/migrations/20261203081013_role_defaults_and_audited_reset.sql');
  assert.match(sql,/fr212_actor_session_valid/);assert.match(sql,/p_erwartet/);assert.match(sql,/berechtigungs_audit/);assert.match(sql,/v_protected AND zusatzrolle_code='admin'/);assert.match(sql,/DELETE FROM public\.app_user_fachrecht_override/);assert.match(sql,/Geschuetztes Systemrecht/);assert.doesNotMatch(sql,/CREATE TABLE/i);
+});
+
+test('role defaults are drafted locally and saved once through an atomic audited RPC',()=>{
+ const web=src('../features/user-access/Rollenstandardrechte.tsx');
+ const maui=src('../../KGV.Maui/Pages/RollenstandardrechtePage.cs');
+ const sql=src('../../supabase/migrations/20261224121000_role_defaults_batch_save.sql');
+ for(const code of [web,maui]){
+  assert.match(code,/Alle Änderungen speichern/);
+  assert.match(code,/Begründung für alle Änderungen/);
+  assert.match(code,/ap02_set_role_defaults/);
+  assert.doesNotMatch(code,/"ap02_set_role_default"/);
+ }
+ assert.match(web,/setPending/);
+ assert.match(maui,/_pending\.Remove/);
+ assert.match(sql,/SECURITY INVOKER/);
+ assert.match(sql,/ap02_can_manage_rights/);
+ assert.match(sql,/jsonb_to_recordset/);
+ assert.match(sql,/Doppelte Matrixzelle/);
+ assert.match(sql,/ap02_set_role_default\(v_change/);
+ assert.match(sql,/ORDER BY rollentyp,rollencode,fachrecht/);
+ assert.doesNotMatch(sql,/EXCEPTION WHEN/i);
 });

@@ -40,7 +40,10 @@ public sealed class RollenstandardrechtePage : ContentPage
     private static readonly HashSet<string> KnownCodes = typeof(FachrechteV2).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!).ToHashSet(StringComparer.Ordinal);
     private readonly ISupabaseClientFactory _factory;
-    private readonly Entry _reason = new() { Placeholder = "Begründung (mindestens drei Zeichen)", MaxLength = 250 };
+    private readonly Entry _reason = new() { Placeholder = "Begründung hier eingeben", MaxLength = 250 };
+    private readonly Button _save = new() { Text = "Alle Änderungen speichern" };
+    private readonly Label _pendingStatus = new() { LineBreakMode = LineBreakMode.WordWrap };
+    private readonly Dictionary<Cell, bool> _pending = new();
     private readonly Label _status = new() { LineBreakMode = LineBreakMode.WordWrap };
     private readonly Button _reload = new() { Text = "Aktualisieren" };
     private readonly ScrollView _matrix = new() { Orientation = ScrollOrientation.Both };
@@ -51,34 +54,56 @@ public sealed class RollenstandardrechtePage : ContentPage
     {
         _factory = factory;
         Title = "Rollenstandardrechte";
-        _reload.Clicked += async (_, _) => await LoadAsync();
+        _reload.Clicked += async (_, _) =>
+        {
+            if (_pending.Count == 0 || await DisplayAlertAsync("Aktualisieren", "Ungespeicherte Änderungen verwerfen?", "Verwerfen", "Abbrechen"))
+                await LoadAsync();
+        };
+        _save.Clicked += async (_, _) => await SaveAsync();
         _reason.TextChanged += (_, _) => UpdateControls();
         var header = new VerticalStackLayout { Spacing = 6, Children = {
             new Label { Text = "Benutzer & Rechte", FontSize = 14 },
             new Label { Text = "Rollenstandardrechte", FontSize = 23, FontAttributes = FontAttributes.Bold },
-            new Label { Text = "55 Fachrechte · 7 Rollen. Änderung je Zelle nach Bestätigung. Sie gilt für alle Benutzer der Rolle. Gesperrte Systemrechte bleiben unverändert.", LineBreakMode = LineBreakMode.WordWrap },
-            _reason, _reload, _status } };
+            new Label { Text = "55 Fachrechte · 7 Rollen. Begründung eingeben, Fachrechte auswählen und unten einmal speichern. Gespeicherte Änderungen gelten für alle Benutzer der Rolle. Gesperrte Systemrechte bleiben unverändert.", LineBreakMode = LineBreakMode.WordWrap },
+            new Label { Text = "Begründung für alle Änderungen (Pflichtfeld)", FontAttributes = FontAttributes.Bold },
+            new Border { Stroke = Colors.Gray, StrokeThickness = 2, Padding = 6, Content = _reason },
+            new Label { Text = "Mindestens 3 Zeichen", FontSize = 12 },
+            _reload } };
+        SemanticProperties.SetDescription(_reason, "Begründung für alle Änderungen, Pflichtfeld");
         var layout = new Grid { Padding = 12, RowSpacing = 8 };
         layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         layout.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+        layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         layout.Children.Add(header);
         Grid.SetRow(_matrix, 1); layout.Children.Add(_matrix);
+        var footer = new VerticalStackLayout { Spacing = 4, Children = { _pendingStatus, _status, _save } };
+        Grid.SetRow(footer, 2); layout.Children.Add(footer);
         Content = layout;
         UpdateControls();
     }
 
-    protected override async void OnAppearing() { base.OnAppearing(); await LoadAsync(); }
+    protected override async void OnAppearing() { base.OnAppearing(); if (_pending.Count == 0) await LoadAsync(); }
     private void UpdateControls()
     {
         _reload.IsEnabled = !_busy;
         _reason.IsEnabled = _canManage && !_busy;
+        var validReason = (_reason.Text?.Trim().Length ?? 0) >= 3;
         foreach (var pair in _buttons)
-            pair.Button.IsEnabled = !_busy && _canManage && pair.Cell.Editierbar && (_reason.Text?.Trim().Length ?? 0) >= 3;
+        {
+            pair.Button.IsEnabled = !_busy && _canManage && pair.Cell.Editierbar && validReason;
+            var draft = _pending.TryGetValue(pair.Cell, out var value);
+            pair.Button.Text = ((draft ? value : pair.Cell.Erlaubt) ? "Ja" : "Nein") + (pair.Cell.Editierbar ? "" : " 🔒") + (draft ? " *" : "");
+            pair.Button.BorderWidth = draft ? 2 : 0;
+            pair.Button.BorderColor = draft ? Colors.Goldenrod : Colors.Transparent;
+        }
+        _pendingStatus.Text = _pending.Count == 0 ? "Keine ungespeicherten Änderungen" : $"{_pending.Count} ungespeicherte Änderungen (*)";
+        _save.IsVisible = _canManage;
+        _save.IsEnabled = !_busy && _canManage && validReason && _pending.Count > 0;
     }
     private async Task LoadAsync()
     {
         if (_busy) return;
-        _busy = true; _canManage = false; _buttons.Clear(); _matrix.Content = null; UpdateControls();
+        _busy = true; _canManage = false; _pending.Clear(); _buttons.Clear(); _matrix.Content = null; UpdateControls();
         try
         {
             Client client = await _factory.CreateAsync();
@@ -87,7 +112,7 @@ public sealed class RollenstandardrechtePage : ContentPage
                 throw new InvalidOperationException("Unvollständige oder ungültige Rollenstandardmatrix.");
             _canManage = await client.Rpc<bool>("ap02_can_manage_rights", new { });
             Render(rows);
-            _status.Text = _canManage ? "385 Matrixzellen geladen. Begründung eingeben, um Änderungen freizugeben." : "Nur Lesezugriff.";
+            _status.Text = _canManage ? "Begründung eingeben, Änderungen auswählen und gemeinsam speichern." : "Nur Lesezugriff.";
         }
         catch (Exception ex) { _canManage = false; _matrix.Content = null; _buttons.Clear(); _status.Text = "Matrix konnte nicht geladen werden: " + ex.Message; }
         finally { _busy = false; UpdateControls(); }
@@ -117,31 +142,45 @@ public sealed class RollenstandardrechtePage : ContentPage
                     var cell = map[(Roles[i].Type,Roles[i].Code,right.Code)];
                     var button = new Button { Text = (cell.Erlaubt ? "Ja" : "Nein") + (cell.Editierbar ? "" : " 🔒"), FontSize = 12, Padding = new Thickness(4), MinimumHeightRequest = 40 };
                     SemanticProperties.SetDescription(button, right.Titel + " – " + Roles[i].Title);
-                    button.Clicked += async (_, _) => await ChangeAsync(cell);
+                    button.Clicked += (_, _) => Change(cell);
                     _buttons.Add((button,cell)); Add(button,i+1);
                 }
             }
         }
         _matrix.Content = grid;
     }
-    private async Task ChangeAsync(Cell cell)
+    private void Change(Cell cell)
+    {
+        if (_busy || !_canManage || !cell.Editierbar || (_reason.Text?.Trim().Length ?? 0) < 3) return;
+        if (!_pending.Remove(cell)) _pending.Add(cell, !cell.Erlaubt);
+        _status.Text = "";
+        UpdateControls();
+    }
+
+    private async Task SaveAsync()
     {
         var reason = _reason.Text?.Trim() ?? "";
-        if (_busy || !_canManage || !cell.Editierbar || reason.Length < 3) return;
+        if (_busy || !_canManage || reason.Length < 3 || _pending.Count == 0) return;
+        var changes = _pending.Select(pair => new {
+            rollentyp = pair.Key.Rollentyp, rollencode = pair.Key.Rollencode, fachrecht = pair.Key.Code,
+            erlaubt = pair.Value, erwartet = pair.Key.Erlaubt
+        }).ToArray();
         _busy = true; UpdateControls();
-        bool changed = false;
-        string? failure = null;
         try
         {
-            if (!await DisplayAlertAsync("Rollenstandard ändern", $"{cell.Titel} – {cell.Rollentitel}: {(cell.Erlaubt ? "entziehen" : "gewähren")}? Die Änderung betrifft alle Benutzer dieser Rolle.", "Speichern", "Abbrechen")) return;
             var client = await _factory.CreateAsync();
-            changed = await client.Rpc<bool>("ap02_set_role_default", new { p_rollentyp=cell.Rollentyp, p_rollencode=cell.Rollencode, p_fachrecht=cell.Code, p_erlaubt=!cell.Erlaubt, p_erwartet=cell.Erlaubt, p_grund=reason });
+            await client.Rpc("ap02_set_role_defaults", new { p_aenderungen = changes, p_grund = reason });
+            _pending.Clear();
+            _reason.Text = "";
         }
-        catch (Exception ex) { failure = ex.Message; }
+        catch (Exception ex)
+        {
+            _status.Text = "Speichern fehlgeschlagen: " + ex.Message;
+            return;
+        }
         finally { _busy = false; UpdateControls(); }
         await LoadAsync();
-        if (failure != null) _status.Text = "Änderung abgelehnt: " + failure;
-        else if (changed) _status.Text = "Änderung gespeichert und protokolliert.";
-        if (changed && Application.Current is App app) await app.RefreshFachrechteAfterAdministrationAsync();
+        _status.Text = $"{changes.Length} Änderungen gespeichert und protokolliert.";
+        if (Application.Current is App app) await app.RefreshFachrechteAfterAdministrationAsync();
     }
 }

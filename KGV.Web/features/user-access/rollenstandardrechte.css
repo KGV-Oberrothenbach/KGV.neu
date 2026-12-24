@@ -1,5 +1,9 @@
 .rollenstandard-grund { display: grid; gap: .35rem; max-width: 46rem; margin: 1rem 0; font-weight: 600; }
-.rollenstandard-grund input { border: 1px solid #718249; padding: .65rem; border-radius: .4rem; width: 100%; }
+.rollenstandard-grund textarea { border: 2px solid #718249; padding: .75rem; border-radius: .4rem; width: 100%; background: #fff; color: #172016; font: inherit; resize: vertical; }
+.rollenstandard-grund textarea:focus { outline: 2px solid #536d39; outline-offset: 2px; }
+.rollenstandard-pending { box-shadow: inset 0 0 0 2px #b58b25; }
+.rollenstandard-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding: .75rem 0; border-top: 1px solid #718249; }
+.rollenstandard-save p { margin: 0; }
 .rollenstandard-matrix { margin-top: 1rem; overflow: auto; max-height: 72vh; }
 .rollenstandard-matrix table { min-width: 960px; table-layout: auto; }
 .rollenstandard-matrix thead { position: sticky; top: 0; z-index: 3; background: #edf0e3; color: #172016; }
