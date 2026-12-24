@@ -15,6 +15,6 @@ assert.match(page, /Vollmacht erfassen/);
 assert.match(page, /Vertretung beenden/);
 console.log("club-function management contract passed");
 
-assert.match(page, /ap02_list_function_main_roles/);
-assert.match(page, /ap02_set_function_main_roles/);
-assert.match(page, /Standardrollen bearbeiten/);
+assert.match(page, /Rollenstandardrechte/);
+assert.match(page, /Standardrechte bearbeiten/);
+assert.doesNotMatch(page, /ap02_set_function_main_roles/);

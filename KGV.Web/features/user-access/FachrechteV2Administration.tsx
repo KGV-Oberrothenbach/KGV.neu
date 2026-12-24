@@ -22,14 +22,6 @@ type AssignedUserV2 = {
 };
 type OverrideDecision = "inherit" | "grant" | "deny";
 
-const mainRoles = [
-  { code: "mitglied", title: "Mitglied" },
-  { code: "bauausschuss", title: "Bauausschuss" },
-  { code: "vorstand", title: "Vorstand" },
-  { code: "vorstand_schriftfuehrer", title: "Vorstand-Schriftführer" },
-  { code: "vorstand_kassenwart", title: "Vorstand-Kassenwart" },
-] as const;
-
 const groups = [
   { code: "A", title: "Mitglieder & Mitgliedschaft" },
   { code: "B", title: "Parzellen, Pacht & Wertermittlung" },
@@ -96,7 +88,7 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
   const club = useSelectedClub();
   const [account, setAccount] = useState<AssignedUserV2 | null>(null);
   const [rights, setRights] = useState<FachrechtV2Row[]>([]);
-  const [selectedRole, setSelectedRole] = useState("");
+  const [draftExtras, setDraftExtras] = useState<string[]>([]);
   const [draftOverrides, setDraftOverrides] = useState<Record<string, OverrideDecision>>({});
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
@@ -122,7 +114,7 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
     const result = await loadData();
     setAccount(result.account);
     setRights(result.rights);
-    setSelectedRole(result.account?.hauptrolle_code ?? "");
+    setDraftExtras(result.account?.zusatzrollen ?? []);
     setDraftOverrides(Object.fromEntries(result.rights.map((right) => [right.code, currentDecision(right)])));
     setAvailable(true);
   }, [loadData]);
@@ -133,7 +125,7 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
       if (!active) return;
       setAccount(result.account);
       setRights(result.rights);
-      setSelectedRole(result.account?.hauptrolle_code ?? "");
+      setDraftExtras(result.account?.zusatzrollen ?? []);
       setDraftOverrides(Object.fromEntries(result.rights.map((right) => [right.code, currentDecision(right)])));
       setAvailable(true);
       setError("");
@@ -167,43 +159,23 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
     }
   }
 
-  function saveMainRole() {
-    if (!account || !selectedRole || !mainRoles.some((role) => role.code === selectedRole)) return;
-    if (!window.confirm("Die Hauptrolle neu setzen? Dabei werden bisherige Zusatzrollen und individuelle Ausnahmen entfernt. Eine geschützte Admin-Zusatzrolle und tatsächliche Vereinsfunktionen bleiben erhalten.")) return;
-    void runMutation("role", () => callSupabaseRpc<boolean>(
-      { club, session }, "ap02_assign_main_role",
-      { p_user_id: account.user_id, p_hauptrolle: selectedRole, p_grund: normalizedReason },
-    ));
-  }
-
+  const overrideChanges = rights.filter(row => (draftOverrides[row.code] ?? currentDecision(row)) !== currentDecision(row)).map(row => ({ code: row.code, decision: draftOverrides[row.code] }));
+  const extraChanges = (["wertermittlung", "admin"] as const).filter(code => draftExtras.includes(code) !== !!account?.zusatzrollen.includes(code)).map(code => ({ code, active: draftExtras.includes(code) }));
+  const dirty = overrideChanges.length + extraChanges.length > 0;
   function resetOverrides() {
-    if (!account || !account.anzahl_ausnahmen || !window.confirm("Alle individuellen Rechteabweichungen dieses Kontos entfernen? Hauptrolle, Zusatzrollen und Vereinsfunktionen bleiben erhalten.")) return;
-    void runMutation("reset", () => callSupabaseRpc<boolean>({ club, session }, "ap02_reset_to_role_standard", { p_user_id: account.user_id, p_grund: normalizedReason }));
+    setDraftOverrides(Object.fromEntries(rights.map(row => [row.code, "inherit" as OverrideDecision])));
   }
-
-  function switchExtraRole(code: "admin" | "wertermittlung", active: boolean) {
-    if (!account) return;
-    if (code === "admin" && account.ist_geschuetzt && !active) return;
-    if (code === "wertermittlung" && active && account.hauptrolle_code !== "mitglied"
-        && account.hauptrolle_code !== "bauausschuss") return;
-    void runMutation(code, () => callSupabaseRpc<boolean>(
-      { club, session }, "ap02_set_additional_role",
-      { p_user_id: account.user_id, p_zusatzrolle: code, p_aktiv: active, p_grund: normalizedReason },
-    ));
+  function cancelChanges() {
+    setDraftOverrides(Object.fromEntries(rights.map(row => [row.code, currentDecision(row)])));
+    setDraftExtras(account?.zusatzrollen ?? []); setReason("");
   }
-
-  function saveRight(row: FachrechtV2Row) {
-    if (!account) return;
-    const decision = draftOverrides[row.code] ?? currentDecision(row);
-    if ((adminOnlyCodes.has(row.code) || pendingClosingCodes.has(row.code)) && decision === "grant") return;
-    if (account.ist_geschuetzt && ["berechtigungen.lesen", "berechtigungen.verwalten"].includes(row.code) && decision === "deny") return;
-    void runMutation(row.code, () => callSupabaseRpc<boolean>(
-      { club, session }, "ap02_set_permission_override",
-      { p_user_id: account.user_id, p_fachrecht: row.code,
-        p_entscheidung: decision, p_grund: normalizedReason },
-    ));
+  function saveChanges() {
+    if (!account || !dirty) return;
+    void runMutation("batch", async () => {
+      const changed = await callSupabaseRpc<number>({ club, session }, "ap02_save_user_rights", { p_user_id: account.user_id, p_overrides: overrideChanges, p_extras: extraChanges, p_grund: normalizedReason });
+      setReason(""); return changed > 0;
+    });
   }
-
   return <section className="data-workspace" aria-label="Fachrechte 2.0" style={{ marginTop: "1.5rem" }}>
     <h2>Fachrechte 2.0 – Neues Berechtigungssystem</h2>
     <p className="context-note">Die wirksamen Fachrechte werden serverseitig ermittelt. Individuelle Entzüge haben Vorrang; die Verwaltungsaktionen sind getrennt geschützt.</p>
@@ -211,37 +183,24 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
     {!loading && !available && <p className="notice" role="alert">Das neue Berechtigungssystem ist für diesen Zugang oder dieses Vereinsprojekt noch nicht freigeschaltet. {error}</p>}
     {available && !account && <p className="context-note">Für dieses Mitglied gibt es noch kein verknüpftes App-Konto.</p>}
     {available && account && <>
-      <p className="context-note">Hauptrolle: <strong>{account.hauptrolle_code ?? "noch nicht zugewiesen"}</strong> · {enabledCount} von 55 Fachrechten effektiv erlaubt · {account.anzahl_ausnahmen} individuelle Ausnahmen{account.ist_geschuetzt ? " · geschütztes Admin-Konto" : ""}</p>
+      <p className="context-note">Vereinsfunktion / Grundrechte: <strong>{account.hauptrolle_code ?? "noch nicht zugewiesen"}</strong> · {enabledCount} von 55 Fachrechten effektiv erlaubt · {account.anzahl_ausnahmen} individuelle Ausnahmen{account.ist_geschuetzt ? " · geschütztes Admin-Konto" : ""}</p>
       {error && <p className="notice" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
       <div className="detail-panel">
         {!canManageRights && <p className="context-note">Nur Lesezugriff auf Rollen und Fachrechte.</p>}
-        <label htmlFor="ap02-change-reason">Begründung jeder Änderung</label>
-        <input id="ap02-change-reason" value={reason} maxLength={250} disabled={!canManageRights}
-          placeholder="z. B. Funktion gemäß Vorstandsbeschluss"
-          onChange={(event) => setReason(event.target.value)} />
-        {!hasReason && <p className="context-note">Mindestens drei Zeichen erforderlich; jede Änderung wird protokolliert.</p>}
-        <label htmlFor="ap02-main-role">Hauptrolle</label>
-        <select id="ap02-main-role" value={selectedRole} disabled={isWorking || !canManageRights}
-          onChange={(event) => setSelectedRole(event.target.value)}>
-          <option value="">Noch nicht zugewiesen</option>
-          {mainRoles.map((role) => <option key={role.code} value={role.code}>{role.title}</option>)}
-        </select>
-        <button disabled={!canManageRights || isWorking || !hasReason || !selectedRole || (selectedRole === account.hauptrolle_code && !(selectedRole === "mitglied" && (account.anzahl_ausnahmen > 0 || account.zusatzrollen.some(code => code !== "admin" || !account.ist_geschuetzt))))} onClick={saveMainRole}>
-          Hauptrolle speichern
-        </button>
-        <p className="context-note">Beim Hauptrollenwechsel werden Zusatzrollen und Ausnahmen zurückgesetzt; die geschützte Admin-Rolle bleibt. Vereinsfunktionen werden nicht gelöscht. Ein reiner Mitgliedsstandard mit zusätzlichen Amtsrechten wird vom Server abgelehnt.</p>
-        <button type="button" className="secondary-action" disabled={!canManageRights || isWorking || !hasReason || account.anzahl_ausnahmen === 0} onClick={resetOverrides}>Auf Rollenstandard zurücksetzen</button>
+        <label htmlFor="ap02-change-reason" style={{display:"block",fontWeight:600,marginBottom:".4rem"}}>Begründung für alle Änderungen (Pflichtfeld)</label>
+        <textarea id="ap02-change-reason" value={reason} maxLength={250} rows={3} disabled={!canManageRights || isWorking} style={{display:"block",width:"100%",maxWidth:"46rem",boxSizing:"border-box",border:"2px solid #718249",borderRadius:".4rem",padding:".75rem",background:"white",color:"#172016",font:"inherit"}} placeholder="Begründung hier eingeben" onChange={event => setReason(event.target.value)} />
+        <p className="context-note">Mindestens drei Zeichen; alle Änderungen werden gemeinsam gespeichert und protokolliert.</p>
+        <button type="button" className="secondary-action" disabled={!canManageRights || isWorking || account.anzahl_ausnahmen === 0} onClick={resetOverrides}>Ausnahmen auf Standard zurücksetzen (Entwurf)</button>
         <h3>Zusatzrollen</h3>
         {(["wertermittlung", "admin"] as const).map((code) => {
-          const hasRole = account.zusatzrollen.includes(code);
-          const protectedRole = code === "admin" && hasRole && account.ist_geschuetzt;
+          const hasRole = draftExtras.includes(code);
+          const protectedRole = code === "admin" && account.zusatzrollen.includes(code) && account.ist_geschuetzt;
           const incompatible = code === "wertermittlung" && !hasRole &&
             !["mitglied", "bauausschuss"].includes(account.hauptrolle_code ?? "");
           return <div key={code} className="editor-actions">
             <span><strong>{code === "admin" ? "Admin (Systemverwaltung / Leserechte)" : "Wertermittlung"}</strong> – {hasRole ? "zugewiesen" : "nicht zugewiesen"}{protectedRole ? " (dauerhaft geschützt)" : ""}</span>
-            <button className="secondary-action" disabled={!canManageRights || isWorking || !hasReason || protectedRole || incompatible}
-              onClick={() => switchExtraRole(code, !hasRole)}>{hasRole ? "Entziehen" : "Zuweisen"}</button>
+            <input type="checkbox" aria-label={`${code} zugewiesen`} checked={hasRole} disabled={!canManageRights || isWorking || protectedRole || incompatible} onChange={event => setDraftExtras(previous => event.target.checked ? [...previous,code] : previous.filter(item => item !== code))} />
           </div>;
         })}
       </div>
@@ -251,7 +210,7 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
         const entries = rights.filter((right) => right.gruppe === group.code);
         return <details key={group.code} className="detail-panel" style={{ marginTop: ".65rem" }}>
           <summary><strong>{group.code} · {group.title}</strong> ({entries.filter((row) => row.erlaubt).length}/{entries.length} erlaubt)</summary>
-          <div className="data-table-wrap"><table><thead><tr><th>Fachrecht</th><th>Effektiv</th><th>Ausnahme</th><th>Aktion</th></tr></thead><tbody>
+          <div className="data-table-wrap"><table><thead><tr><th>Fachrecht</th><th>Effektiv</th><th>Ausnahme</th></tr></thead><tbody>
             {entries.map((right) => {
               const current = currentDecision(right);
               const draft = draftOverrides[right.code] ?? current;
@@ -266,14 +225,13 @@ export function FachrechteV2Administration({ session, memberId, canManageRights 
                   <option value="grant" disabled={forbidGrant}>Gewähren</option>
                   <option value="deny" disabled={forbidDeny}>Entziehen</option>
                 </select></td>
-                <td><button className="secondary-action" disabled={!canManageRights || isWorking || !hasReason || draft === current
-                  || (forbidGrant && draft === "grant") || (forbidDeny && draft === "deny")}
-                  onClick={() => saveRight(right)}>Speichern</button></td>
+
               </tr>;
             })}
           </tbody></table></div>
         </details>;
       })}
+      {canManageRights && <div className="editor-actions" style={{marginTop:"1rem"}}><button disabled={isWorking || !hasReason || !dirty} onClick={saveChanges}>Speichern</button><button className="secondary-action" disabled={isWorking} onClick={cancelChanges}>Abbrechen</button></div>}
     </>}
   </section>;
 }

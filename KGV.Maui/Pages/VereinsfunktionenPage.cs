@@ -37,8 +37,8 @@ public sealed class VereinsfunktionenPage : ContentPage
         Content = new ScrollView { Content = new VerticalStackLayout { Padding = 24, Spacing = 12, Children =
         {
             new Label { Text = "Vereinsfunktionen", FontSize = 24, FontAttributes = FontAttributes.Bold },
-            new Label { Text = "Funktionen, Besetzungen, Vertretungen und Impressumsdaten sind Fachdaten. Standard-Hauptrollen werden den aktiven Funktionsträgern automatisch zugeordnet.", TextColor = Colors.Gray, LineBreakMode = LineBreakMode.WordWrap },
-            Buttons(("Aktualisieren", LoadAsync), ("Neue Funktion", NewFunctionAsync), ("Standardrollen bearbeiten", EditStandardRolesAsync)), _status, list, _details
+            new Label { Text = "Funktionen, Besetzungen, Vertretungen und Impressumsdaten sind Fachdaten. Standardrechte gelten automatisch für die aktiven Funktionsträger.", TextColor = Colors.Gray, LineBreakMode = LineBreakMode.WordWrap },
+            Buttons(("Aktualisieren", LoadAsync), ("Neue Funktion", NewFunctionAsync), ("Standardrechte bearbeiten", EditStandardRolesAsync)), _status, list, _details
         }}};
         Appearing += async (_, _) => await LoadAsync();
     }
@@ -63,7 +63,7 @@ public sealed class VereinsfunktionenPage : ContentPage
         _details.Children.Clear(); if (_selected == null) return;
         _details.Children.Add(new Label { Text = _selected.Bezeichnung, FontSize = 20, FontAttributes = FontAttributes.Bold });
         _details.Children.Add(new Label { Text = (_selected.Aktiv ? "Aktiv" : "Inaktiv") + " · " + (_selected.ErlaubtMehrfachbesetzung ? "Mehrfachbesetzung erlaubt" : "Einzelbesetzung"), TextColor = Colors.DarkSlateBlue });
-        _details.Children.Add(Buttons(("Funktion bearbeiten", EditFunctionAsync), ("Standardrollen bearbeiten", EditStandardRolesAsync), ("Besetzung hinzufügen", NewAssignmentAsync), ("Verwendung hinzufügen", NewUseAsync)));
+        _details.Children.Add(Buttons(("Funktion bearbeiten", EditFunctionAsync), ("Standardrechte bearbeiten", EditStandardRolesAsync), ("Besetzung hinzufügen", NewAssignmentAsync), ("Verwendung hinzufügen", NewUseAsync)));
         _details.Children.Add(new Label { Text = "Besetzungen", FontAttributes = FontAttributes.Bold });
         foreach (var x in _assignments.Where(x => x.VereinsfunktionId == _selected.Id).OrderByDescending(x => x.GueltigAb))
             _details.Children.Add(Row(MemberName(x.MitgliedId) + " · " + Date(x.GueltigAb) + " – " + Date(x.GueltigBis) + " · " + AssignmentState(x), "Bearbeiten / beenden", () => EditAssignmentAsync(x)));
@@ -88,75 +88,9 @@ public sealed class VereinsfunktionenPage : ContentPage
         });
     }
 
-    public sealed class FunctionRoleData
-    {
-        [Newtonsoft.Json.JsonProperty("functions")] public FunctionRoleRow[] Functions { get; set; } = Array.Empty<FunctionRoleRow>();
-        [Newtonsoft.Json.JsonProperty("roles")] public FunctionRoleChoice[] Roles { get; set; } = Array.Empty<FunctionRoleChoice>();
-    }
-    public sealed class FunctionRoleRow
-    {
-        [Newtonsoft.Json.JsonProperty("id")] public long Id { get; set; }
-        [Newtonsoft.Json.JsonProperty("name")] public string Name { get; set; } = "";
-        [Newtonsoft.Json.JsonProperty("role")] public string? Role { get; set; }
-    }
-    public sealed class FunctionRoleChoice
-    {
-        [Newtonsoft.Json.JsonProperty("code")] public string? Code { get; set; }
-        [Newtonsoft.Json.JsonProperty("title")] public string Title { get; set; } = "";
-    }
     private async Task EditStandardRolesAsync()
     {
-        if (_busy) return;
-        _busy = true;
-        try
-        {
-            var data = await _service.Client.Rpc<FunctionRoleData>("ap02_list_function_main_roles", new { });
-            if (data == null || data.Roles.Length == 0) throw new InvalidOperationException("Standardrollen konnten nicht geladen werden.");
-            var choices = new List<FunctionRoleChoice> { new() { Title = "Keine automatische Hauptrolle" } };
-            choices.AddRange(data.Roles);
-            var pickers = new List<(FunctionRoleRow Row, Picker Picker)>();
-            var host = new VerticalStackLayout { Padding = 24, Spacing = 12 };
-            host.Children.Add(new Label { Text = "Die Zuordnung gilt sofort für alle aktuellen Funktionsträger.", LineBreakMode = LineBreakMode.WordWrap });
-            foreach (var row in data.Functions)
-            {
-                var picker = new Picker { ItemsSource = choices, ItemDisplayBinding = new Binding(nameof(FunctionRoleChoice.Title)) };
-                picker.SelectedItem = choices.SingleOrDefault(x => x.Code == row.Role)
-                    ?? throw new InvalidOperationException("Unbekannte Standardrolle. Bitte neu laden.");
-                pickers.Add((row, picker));
-                host.Children.Add(Field(row.Name, picker));
-            }
-            var page = new ContentPage { Title = "Standardrollen bearbeiten", Content = new ScrollView { Content = host } };
-            var save = new Button { Text = "Speichern" };
-            var cancel = new Button { Text = "Abbrechen" };
-            save.Clicked += async (_, _) =>
-            {
-                if (!save.IsEnabled) return;
-                save.IsEnabled = false; cancel.IsEnabled = false;
-                foreach (var item in pickers) item.Picker.IsEnabled = false;
-                try
-                {
-                    var changes = pickers.Select(x => new { id = x.Row.Id, role = ((FunctionRoleChoice)x.Picker.SelectedItem).Code, expected = x.Row.Role }).Where(x => x.role != x.expected).ToArray();
-                    if (changes.Length > 0)
-                    {
-                        if (!await _service.Client.Rpc<bool>("ap02_set_function_main_roles", new { p_changes = changes }))
-                            throw new InvalidOperationException("Keine Änderung gespeichert. Bitte neu laden.");
-                        if (Application.Current is App app) await app.RefreshFachrechteAfterAdministrationAsync();
-                    }
-                    await Navigation.PopAsync();
-                }
-                catch (Exception ex) { await page.DisplayAlertAsync("Speichern nicht möglich", ErrorText(ex), "OK"); }
-                finally
-                {
-                    save.IsEnabled = true; cancel.IsEnabled = true;
-                    foreach (var item in pickers) item.Picker.IsEnabled = true;
-                }
-            };
-            cancel.Clicked += async (_, _) => await Navigation.PopAsync();
-            host.Children.Add(save); host.Children.Add(cancel);
-            await Navigation.PushAsync(page);
-        }
-        catch (Exception ex) { await DisplayAlertAsync("Standardrollen", ErrorText(ex), "OK"); }
-        finally { _busy = false; }
+        await Navigation.PushAsync(new RollenstandardrechtePage(() => Task.FromResult(_service.Client)));
     }
 
     private async Task NewAssignmentAsync() { if (_selected != null) await EditAssignmentAsync(new VereinsfunktionBesetzungRecord { VereinsfunktionId = _selected.Id, MitgliedId = _members.Keys.FirstOrDefault(), GueltigAb = DateTime.Today, SortOrder = 10 }); }

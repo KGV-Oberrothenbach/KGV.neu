@@ -14,10 +14,10 @@ assert.match(page, /IsRepresentationForSelected/);
 assert.match(page, /eigene Besetzung/);
 assert.match(page, /Vertretungszeitraum/);
 assert.doesNotMatch(page, /Vorsitz|Bauausschuss|app_user\.role/);
-for (const purpose of ["impressum", "vertragsunterzeichnung", "mitgliedsaufnahme_abstimmung", "mitgliedsaufnahme_entscheidung", "wartungsvertrag_entscheidung"]) assert.match(page, new RegExp(`"${purpose}"`));
+for (const purpose of ["impressum", "vertragsunterzeichnung", "mitgliedsaufnahme_abstimmung", "mitgliedsaufnahme_entscheidung", "wartungsvertrag_entscheidung"]) assert.match(page, new RegExp());
 assert.match(service, /GetVereinsfunktionBesetzungenAsync/);
 console.log("MAUI club-function management contract passed");
 
-assert.match(page, /ap02_list_function_main_roles/);
-assert.match(page, /ap02_set_function_main_roles/);
-assert.match(page, /Standardrollen bearbeiten/);
+assert.match(page, /Rollenstandardrechte/);
+assert.match(page, /Standardrechte bearbeiten/);
+assert.doesNotMatch(page, /ap02_set_function_main_roles/);

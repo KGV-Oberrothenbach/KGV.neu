@@ -34,15 +34,6 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
 
     private const string RolesPermission = "berechtigungen.verwalten";
 
-    private static readonly (string Code, string Label)[] MainRoles =
-    {
-        ("mitglied", "Mitglied"),
-        ("bauausschuss", "Bauausschuss"),
-        ("vorstand", "Vorstand"),
-        ("vorstand_schriftfuehrer", "Vorstand-Schriftführer"),
-        ("vorstand_kassenwart", "Vorstand-Kassenwart"),
-    };
-
     private static readonly (string Code, string Label)[] Groups =
     {
         ("A", "Mitglieder & Mitgliedschaft"),
@@ -77,12 +68,14 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
     private readonly ISupabaseClientFactory _clientFactory;
     private readonly long? _initialMemberId;
     private readonly Picker _accountPicker = new() { Title = "App-Benutzer" };
-    private readonly Picker _rolePicker = new() { Title = "Hauptrolle" };
     private readonly Entry _reason = new() { Placeholder = "Begründung (mindestens drei Zeichen)", MaxLength = 250 };
     private readonly Label _status = new() { LineBreakMode = LineBreakMode.WordWrap, TextColor = Colors.DarkSlateBlue };
     private readonly Label _accountInfo = new() { LineBreakMode = LineBreakMode.WordWrap };
-    private readonly Button _saveMainRoleButton = new() { Text = "Hauptrolle speichern" };
-    private readonly Button _resetOverridesButton = new() { Text = "Auf Rollenstandard zurücksetzen" };
+    private readonly Button _save = new() { Text = "Speichern" };
+    private readonly Button _cancel = new() { Text = "Abbrechen" };
+    private readonly List<(string Code, string Original, Picker Picker)> _editors = new();
+    private readonly HashSet<string> _draftExtras = new(StringComparer.Ordinal);
+    private readonly Button _resetOverridesButton = new() { Text = "Ausnahmen auf Standard zurücksetzen (Entwurf)" };
     private readonly Button _adminButton = new();
     private readonly Button _valuationButton = new();
     private readonly VerticalStackLayout _rightsArea = new() { Spacing = 10 };
@@ -102,13 +95,12 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
         {
             if (!_populating) await LoadSelectedAsync();
         };
-        _rolePicker.ItemsSource = MainRoles.Select(r => r.Label).ToList();
-        _saveMainRoleButton.Clicked += async (_, _) => await SaveMainRoleAsync();
-        _resetOverridesButton.Clicked += async (_, _) => await ResetOverridesAsync();
-        _adminButton.Clicked += async (_, _) => await ChangeExtraRoleAsync("admin");
-        _valuationButton.Clicked += async (_, _) => await ChangeExtraRoleAsync("wertermittlung");
+        _save.Clicked += async (_, _) => await SaveAsync();
+        _cancel.Clicked += (_, _) => CancelChanges();
+        _resetOverridesButton.Clicked += (_, _) => { foreach (var e in _editors) e.Picker.SelectedItem = "inherit"; UpdateButtons(); };
+        _adminButton.Clicked += (_, _) => ChangeExtraRole("admin");
+        _valuationButton.Clicked += (_, _) => ChangeExtraRole("wertermittlung");
         _reason.TextChanged += (_, _) => UpdateButtons();
-        _rolePicker.SelectedIndexChanged += (_, _) => UpdateButtons();
 
         var refresh = new Button { Text = "Vom Server aktualisieren" };
         refresh.Clicked += async (_, _) => await LoadAccountsAsync();
@@ -126,11 +118,8 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
                     refresh,
                     _accountPicker,
                     _accountInfo,
-                    _reason,
-                    new Label { Text = "Hauptrolle", FontAttributes = FontAttributes.Bold },
-                    _rolePicker,
-                    _saveMainRoleButton,
-                    new Label { Text = "Hauptrollenwechsel entfernt Zusatzrollen und Ausnahmen; geschützte Admin-Rollen und Vereinsfunktionen bleiben erhalten.", LineBreakMode = LineBreakMode.WordWrap },
+                    new Label { Text = "Begründung für alle Änderungen (Pflichtfeld)", FontAttributes = FontAttributes.Bold },
+                    new Border { Stroke = Colors.Gray, StrokeThickness = 2, Padding = 6, Content = _reason },
                     _resetOverridesButton,
                     new Label { Text = "Zusatzrollen", FontAttributes = FontAttributes.Bold },
                     _valuationButton,
@@ -138,6 +127,8 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
                     new Label { Text = "Individuelle Fachrechte – 10 Gruppen", FontAttributes = FontAttributes.Bold, FontSize = 19 },
                     new Label { Text = "Entziehen hat Vorrang. Systemrechte nur über Admin. Die Abschlussrechte D5/D6 bleiben bis zur Fachentscheidung für neue Gewährungen gesperrt.", TextColor = Colors.Gray, LineBreakMode = LineBreakMode.WordWrap },
                     _rightsArea,
+                    _save,
+                    _cancel,
                 }
             }
         };
@@ -157,20 +148,18 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
     {
         var ready = _canManageRights && !_busy && _selected != null && HasReason;
         _reason.IsEnabled = _canManageRights && !_busy;
-        _rolePicker.IsEnabled = _canManageRights && !_busy;
-        var roleIndex = _rolePicker.SelectedIndex;
-        _saveMainRoleButton.IsEnabled = ready && roleIndex >= 0 && roleIndex < MainRoles.Length
-            && (_selected!.HauptrolleCode != MainRoles[roleIndex].Code || (MainRoles[roleIndex].Code == "mitglied" && (_selected.AnzahlAusnahmen > 0 || (_selected.Zusatzrollen ?? Array.Empty<string>()).Any(code => code != "admin" || !_selected.IstGeschuetzt))));
-        _resetOverridesButton.IsEnabled = ready && _selected!.AnzahlAusnahmen > 0;
-
-        var extras = _selected?.Zusatzrollen ?? Array.Empty<string>();
+        _resetOverridesButton.IsEnabled = _canManageRights && !_busy && _selected != null && _selected.AnzahlAusnahmen > 0;
+        _accountPicker.IsEnabled = !_busy && !HasChanges;
+        _save.IsEnabled = ready && HasChanges;
+        _cancel.IsEnabled = !_busy && HasChanges;
+        var extras = _draftExtras;
         var adminActive = extras.Contains("admin", StringComparer.Ordinal);
         var valuationActive = extras.Contains("wertermittlung", StringComparer.Ordinal);
         _adminButton.Text = adminActive ? "Admin-Zusatzrolle entziehen" : "Admin-Zusatzrolle zuweisen";
-        _adminButton.IsEnabled = ready && !(adminActive && _selected!.IstGeschuetzt)
+        _adminButton.IsEnabled = _canManageRights && !_busy && _selected != null && !(adminActive && _selected!.IstGeschuetzt)
             && (adminActive || _selected!.HauptrolleCode != null);
         _valuationButton.Text = valuationActive ? "Wertermittlung entziehen" : "Wertermittlung zuweisen";
-        _valuationButton.IsEnabled = ready && (valuationActive || _selected!.HauptrolleCode == "mitglied"
+        _valuationButton.IsEnabled = _canManageRights && !_busy && _selected != null && (valuationActive || _selected!.HauptrolleCode == "mitglied"
             || _selected!.HauptrolleCode == "bauausschuss");
         foreach (var refresh in _refreshRightButtons) refresh();
     }
@@ -228,6 +217,7 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
         UpdateButtons();
         _rightsArea.Children.Clear();
         _refreshRightButtons.Clear();
+        _editors.Clear(); _draftExtras.Clear();
         var index = _accountPicker.SelectedIndex;
         _selected = index >= 0 && index < _accounts.Count ? _accounts[index] : null;
         if (_selected == null)
@@ -249,8 +239,8 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
                 throw new InvalidOperationException("Fachrechte-Antwort weicht vom Katalog ab.");
 
             var extra = _selected.Zusatzrollen ?? Array.Empty<string>();
-            _accountInfo.Text = $"Hauptrolle: {_selected.HauptrolleCode ?? "noch nicht zugeteilt"} · {rights.Count(r => r.Erlaubt)}/55 erlaubt · {_selected.AnzahlAusnahmen} Ausnahmen" + (_selected.IstGeschuetzt ? " · geschütztes Admin-Konto" : "");
-            _rolePicker.SelectedIndex = Array.FindIndex(MainRoles, r => r.Code == _selected.HauptrolleCode);
+            _draftExtras.UnionWith(extra);
+            _accountInfo.Text = $"Vereinsfunktion / Grundrechte: {_selected.HauptrolleCode ?? "noch nicht zugeteilt"} · {rights.Count(r => r.Erlaubt)}/55 erlaubt · {_selected.AnzahlAusnahmen} Ausnahmen" + (_selected.IstGeschuetzt ? " · geschütztes Admin-Konto" : "");
             foreach (var group in Groups)
             {
                 var groupRows = rights.Where(r => r.Gruppe == group.Code).OrderBy(r => r.Code).ToArray();
@@ -295,14 +285,7 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
         if (!forbidDeny) allowed.Add("deny");
         var picker = new Picker { Title = "Individuelle Ausnahme", ItemsSource = allowed };
         picker.SelectedItem = allowed.Contains(current) ? current : "inherit";
-        var save = new Button { Text = "Ausnahme speichern" };
-        save.Clicked += async (_, _) =>
-        {
-            if (picker.SelectedItem is not string decision || decision == current) return;
-            await ExecuteChangeAsync(client => client.Rpc<bool>("ap02_set_permission_override",
-                new { p_user_id = _selected!.UserId, p_fachrecht = right.Code,
-                      p_entscheidung = decision, p_grund = Reason }));
-        };
+        _editors.Add((right.Code!, current, picker));
         host.Children.Add(new Border
         {
             Padding = 10,
@@ -317,43 +300,34 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
                     new Label { Text = (right.Erlaubt ? "Erlaubt" : right.IndividuellEntzogen ? "Entzogen" : "Nicht erlaubt")
                         + " · " + (right.Quellen?.Length > 0 ? string.Join(", ", right.Quellen) : "kein Grundrecht"), FontSize = 12 },
                     picker,
-                    save,
                 }
             }
         });
-        void RefreshSave()
-        {
-            picker.IsEnabled = _canManageRights && !_busy;
-            save.IsEnabled = _canManageRights && !_busy && HasReason
-                && picker.SelectedItem is string selection && selection != current;
-        }
-        picker.SelectedIndexChanged += (_, _) => RefreshSave();
+        void RefreshSave() => picker.IsEnabled = _canManageRights && !_busy;
+        picker.SelectedIndexChanged += (_, _) => UpdateButtons();
         _refreshRightButtons.Add(RefreshSave);
         RefreshSave();
     }
 
-    private async Task SaveMainRoleAsync()
+    private bool HasChanges => _selected != null && (_editors.Any(e => e.Picker.SelectedItem is string d && d != e.Original) || !_draftExtras.SetEquals(_selected.Zusatzrollen ?? Array.Empty<string>()));
+    private void CancelChanges()
     {
-        if (_selected == null || _rolePicker.SelectedIndex < 0 || _rolePicker.SelectedIndex >= MainRoles.Length) return;
-        if (!await DisplayAlertAsync("Hauptrolle ändern", "Zusatzrollen und individuelle Ausnahmen werden zurückgesetzt. Geschützte Admin-Rollen und tatsächliche Vereinsfunktionen bleiben erhalten.", "Speichern", "Abbrechen")) return;
-        await ExecuteChangeAsync(client => client.Rpc<bool>("ap02_assign_main_role",
-            new { p_user_id = _selected.UserId,
-                  p_hauptrolle = MainRoles[_rolePicker.SelectedIndex].Code, p_grund = Reason }));
+        foreach (var e in _editors) e.Picker.SelectedItem = e.Original;
+        _draftExtras.Clear(); _draftExtras.UnionWith(_selected?.Zusatzrollen ?? Array.Empty<string>());
+        _reason.Text = ""; UpdateButtons();
     }
-
-    private async Task ResetOverridesAsync()
+    private void ChangeExtraRole(string code)
     {
-        if (_selected == null || _selected.AnzahlAusnahmen == 0) return;
-        if (!await DisplayAlertAsync("Auf Rollenstandard zurücksetzen", "Alle individuellen Ausnahmen entfernen? Hauptrolle, Zusatzrollen und Vereinsfunktionen bleiben erhalten.", "Zurücksetzen", "Abbrechen")) return;
-        await ExecuteChangeAsync(client => client.Rpc<bool>("ap02_reset_to_role_standard", new { p_user_id = _selected.UserId, p_grund = Reason }));
+        if (!_draftExtras.Remove(code)) _draftExtras.Add(code);
+        UpdateButtons();
     }
-
-    private async Task ChangeExtraRoleAsync(string code)
+    private async Task SaveAsync()
     {
-        if (_selected == null) return;
-        var enabled = (_selected.Zusatzrollen ?? Array.Empty<string>()).Contains(code, StringComparer.Ordinal);
-        await ExecuteChangeAsync(client => client.Rpc<bool>("ap02_set_additional_role",
-            new { p_user_id = _selected.UserId, p_zusatzrolle = code, p_aktiv = !enabled, p_grund = Reason }));
+        if (_selected == null || !HasChanges) return;
+        var overrides = _editors.Where(e => e.Picker.SelectedItem is string d && d != e.Original).Select(e => new { code=e.Code, decision=(string)e.Picker.SelectedItem }).ToArray();
+        var originalExtras = _selected.Zusatzrollen ?? Array.Empty<string>();
+        var extras = new[] { "wertermittlung", "admin" }.Where(c => _draftExtras.Contains(c) != originalExtras.Contains(c)).Select(c => new { code=c, active=_draftExtras.Contains(c) }).ToArray();
+        await ExecuteChangeAsync(client => client.Rpc<int>("ap02_save_user_rights", new { p_user_id=_selected.UserId, p_overrides=overrides, p_extras=extras, p_grund=Reason }));
     }
 
     private async Task ExecuteChangeAsync(Func<Client, Task> operation)
@@ -370,6 +344,7 @@ public sealed class FachrechteV2AdministrationPage : ContentPage
             if (!_canManageRights)
                 throw new InvalidOperationException("Die Berechtigung zur Fachrechteverwaltung fehlt.");
             await operation(client);
+            _reason.Text = "";
             _status.Text = "Vom Server gespeichert und auditiert.";
         }
         catch (Exception ex)
